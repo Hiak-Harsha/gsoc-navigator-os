@@ -254,6 +254,10 @@ class PRMonitorService:
             report = cls.get_pr_details(owner, repo, pr_num, token=token)
             synced_reports.append(report)
 
+            # Never overwrite existing PR status/summary if GitHub rate-limited or unreachable
+            if report.get("state") == "unknown":
+                continue
+
             short_sha = (report.get("head_sha") or "unknown")[:7]
 
             if report.get("is_merged"):
