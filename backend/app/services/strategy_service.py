@@ -4,9 +4,10 @@ from typing import Dict, Any, List, Optional
 from sqlalchemy.orm import Session
 from app.models.user import User
 from app.models.monitoring import Task, Notification
-from app.models.organization import Organization
+from app.models.organization import Organization, UserOrganizationPreference
 from app.models.contribution import Contribution
 from app.models.proposal import Proposal
+from app.models.issue import CoachingSession
 from app.services.llm_service import llm_service
 
 
@@ -15,6 +16,60 @@ class StrategyService:
     Daily Execution Command Center, Strategy Engine, and Ollama Copilot Advisor.
     Grounds AI suggestions and Q&A directly in live database telemetry.
     """
+
+    def recalculate_user_analytics(self, db: Session, user: User) -> Dict[str, Any]:
+        """Compute accurate per-user readiness score (0-100) and GSoC stage (1-4) from live DB records."""
+        contributions = db.query(Contribution).filter(Contribution.user_id == user.id).all()
+        merged_prs = sum(1 for c in contributions if c.status == "merged")
+        open_prs = sum(1 for c in contributions if c.status in ("open", "approved"))
+        proposals = db.query(Proposal).filter(Proposal.user_id == user.id).all()
+        completed_tasks = db.query(Task).filter(Task.user_id == user.id, Task.status == "completed").count()
+        shortlisted_count = (
+            db.query(UserOrganizationPreference)
+            .filter(UserOrganizationPreference.user_id == user.id, UserOrganizationPreference.is_shortlisted == True)
+            .count()
+        )
+        coaching_count = db.query(CoachingSession).filter(CoachingSession.user_id == user.id).count()
+
+        score = 10.0
+        if getattr(user, "onboarding_completed", False):
+            score += 8.0
+        if user.github_username:
+            score += 5.0
+        score += min(shortlisted_count * 4.0, 8.0)
+        score += min(merged_prs * 14.0, 42.0)
+        score += min(open_prs * 6.0, 12.0)
+        if proposals:
+            score += 7.0
+            best_audit = max((p.review_score or 0.0) for p in proposals)
+            if best_audit >= 75.0:
+                score += 5.0
+        score += min(completed_tasks * 2.0, 6.0)
+        score += min(coaching_count * 2.0, 4.0)
+
+        readiness = round(min(score, 100.0), 1)
+
+        if merged_prs >= 2 and proposals:
+            stage = 4
+        elif merged_prs >= 1 or open_prs >= 2:
+            stage = 3
+        elif shortlisted_count >= 1 or open_prs >= 1 or coaching_count >= 1:
+            stage = 2
+        else:
+            stage = 1
+
+        user.overall_readiness_score = readiness
+        user.current_stage = stage
+        db.commit()
+        return {
+            "readiness_score": readiness,
+            "stage": stage,
+            "merged_prs": merged_prs,
+            "open_prs": open_prs,
+            "proposals": len(proposals),
+            "shortlisted_orgs": shortlisted_count,
+            "completed_tasks": completed_tasks,
+        }
 
     def build_portfolio_snapshot(self, db: Session, user: User) -> Dict[str, Any]:
         unread_notifications = (
@@ -31,8 +86,14 @@ class StrategyService:
             .limit(6)
             .all()
         )
+        shortlisted_prefs = (
+            db.query(UserOrganizationPreference)
+            .filter(UserOrganizationPreference.user_id == user.id, UserOrganizationPreference.is_shortlisted == True)
+            .all()
+        )
+        shortlisted_ids = [p.organization_id for p in shortlisted_prefs]
         shortlisted_orgs = (
-            db.query(Organization).filter(Organization.is_shortlisted == True).all()
+            db.query(Organization).filter(Organization.id.in_(shortlisted_ids)).all() if shortlisted_ids else []
         )
         contributions = (
             db.query(Contribution)

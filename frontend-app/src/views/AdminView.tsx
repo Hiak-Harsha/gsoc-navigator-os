@@ -17,6 +17,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ showToast }) => {
   const [syncingUserId, setSyncingUserId] = useState<number | null>(null);
   const [backingUp, setBackingUp] = useState(false);
   const [restoringFile, setRestoringFile] = useState<string | null>(null);
+  const [selectedUser, setSelectedUser] = useState<any>(null);
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -83,6 +84,28 @@ export const AdminView: React.FC<AdminViewProps> = ({ showToast }) => {
       showToast(err?.message || 'Rollback failed', true);
     } finally {
       setRestoringFile(null);
+    }
+  };
+
+  const handleInspectUser = async (userId: number) => {
+    try {
+      const res = await api.adminGetUserDetails(userId);
+      setSelectedUser(res);
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to load user details', true);
+    }
+  };
+
+  const handleRecalculateUser = async (userId: number) => {
+    try {
+      const res = await api.adminRecalculateUser(userId);
+      showToast(`Recalculated: ${res.analytics.readiness_score}% (Stage ${res.analytics.stage})`);
+      await loadOverview();
+      if (selectedUser?.user?.id === userId) {
+        await handleInspectUser(userId);
+      }
+    } catch (err: any) {
+      showToast(err?.message || 'Recalculation failed', true);
     }
   };
 
@@ -215,7 +238,13 @@ export const AdminView: React.FC<AdminViewProps> = ({ showToast }) => {
                   <td className="py-2.5 pr-3 text-[var(--ink-muted)]">
                     {u.last_login_at ? new Date(u.last_login_at).toLocaleString() : '—'}
                   </td>
-                  <td className="py-2.5 text-right">
+                  <td className="py-2.5 text-right space-x-1.5">
+                    <Button variant="outline" onClick={() => handleInspectUser(u.id)}>
+                      Details
+                    </Button>
+                    <Button variant="outline" onClick={() => handleRecalculateUser(u.id)}>
+                      Recalc ({u.overall_readiness_score}%)
+                    </Button>
                     <Button
                       variant="outline"
                       disabled={!u.github_username || syncingUserId === u.id}
@@ -230,6 +259,59 @@ export const AdminView: React.FC<AdminViewProps> = ({ showToast }) => {
           </table>
         </div>
       </BentoCard>
+
+      {selectedUser && (
+        <BentoCard className="p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-semibold">
+                User Details: {selectedUser.user.name} ({selectedUser.user.email})
+              </h3>
+              <p className="text-[11px] text-[var(--ink-muted)]">
+                Stage {selectedUser.analytics.stage} · Readiness {selectedUser.analytics.readiness_score}% · Goal:{' '}
+                {selectedUser.user.gsoc_goal} · {selectedUser.user.weekly_hours} hrs/wk
+              </p>
+            </div>
+            <Button variant="outline" onClick={() => setSelectedUser(null)}>
+              Close
+            </Button>
+          </div>
+          <div className="grid gap-3 text-xs sm:grid-cols-3">
+            <div className="rounded-lg border bg-[var(--canvas)] p-3">
+              <div className="mb-1 font-semibold">PRs ({selectedUser.contributions.length})</div>
+              {selectedUser.contributions.length === 0 ? (
+                <p className="text-[var(--ink-muted)]">No PRs yet</p>
+              ) : (
+                selectedUser.contributions.slice(0, 5).map((c: any) => (
+                  <div key={c.id} className="truncate py-0.5">
+                    [{c.status}] {c.title}
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="rounded-lg border bg-[var(--canvas)] p-3">
+              <div className="mb-1 font-semibold">Proposals ({selectedUser.proposals.length})</div>
+              {selectedUser.proposals.length === 0 ? (
+                <p className="text-[var(--ink-muted)]">No proposals yet</p>
+              ) : (
+                selectedUser.proposals.map((p: any) => (
+                  <div key={p.id} className="truncate py-0.5">
+                    [{p.status}] {p.title}
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="rounded-lg border bg-[var(--canvas)] p-3">
+              <div className="mb-1 font-semibold">Skills ({selectedUser.skills.length})</div>
+              {selectedUser.skills.map((s: any, i: number) => (
+                <div key={i} className="truncate py-0.5">
+                  {s.name} (Lvl {s.level})
+                </div>
+              ))}
+            </div>
+          </div>
+        </BentoCard>
+      )}
 
       {/* Database Backups & Rollback */}
       <BentoCard className="p-4">

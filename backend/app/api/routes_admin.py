@@ -16,6 +16,7 @@ from app.models.proposal import Proposal
 from app.models.user import User
 from app.services.llm_service import llm_service
 from app.services.pr_monitor import pr_monitor
+from app.services.strategy_service import strategy_service
 
 router = APIRouter(prefix="/admin", tags=["Admin Diagnostics"])
 
@@ -118,8 +119,64 @@ def admin_sync_user_github(
     if not target_user:
         raise HTTPException(status_code=404, detail="User not found")
     res = pr_monitor.sync_user_github_prs(db, target_user)
+    analytics = strategy_service.recalculate_user_analytics(db, target_user)
     record_system_event("INFO", "admin_sync", f"Admin {admin_user.email} synced GitHub PRs for {target_user.email}: {res}")
-    return res
+    return {**res, "analytics": analytics}
+
+
+@router.get("/users/{user_id}")
+def admin_get_user_details(
+    user_id: int,
+    db: Session = Depends(get_db),
+    admin_user: User = Depends(require_admin),
+):
+    u = db.query(User).filter(User.id == user_id).first()
+    if not u:
+        raise HTTPException(status_code=404, detail="User not found")
+    analytics = strategy_service.recalculate_user_analytics(db, u)
+    contribs = db.query(Contribution).filter(Contribution.user_id == u.id).order_by(Contribution.created_at.desc()).all()
+    proposals = db.query(Proposal).filter(Proposal.user_id == u.id).all()
+    tasks = db.query(Task).filter(Task.user_id == u.id).all()
+    return {
+        "user": {
+            "id": u.id,
+            "name": u.name,
+            "email": u.email,
+            "github_username": u.github_username,
+            "university": u.university,
+            "graduation_year": u.graduation_year,
+            "is_admin": u.is_admin,
+            "onboarding_completed": u.onboarding_completed,
+            "preferred_languages": u.preferred_languages,
+            "target_domains": u.target_domains,
+            "gsoc_goal": u.gsoc_goal,
+            "weekly_hours": u.weekly_hours,
+            "experience_level": u.experience_level,
+            "overall_readiness_score": u.overall_readiness_score,
+            "current_stage": u.current_stage,
+            "last_login_at": u.last_login_at.isoformat() if u.last_login_at else None,
+            "last_github_sync_at": u.last_github_sync_at.isoformat() if u.last_github_sync_at else None,
+        },
+        "analytics": analytics,
+        "skills": [{"name": s.name, "level": s.estimated_level, "evidence": s.verified_evidence} for s in u.skills],
+        "contributions": [{"id": c.id, "title": c.pr_title, "status": c.status, "url": c.pr_url} for c in contribs],
+        "proposals": [{"id": p.id, "title": p.title, "status": p.status, "score": p.review_score} for p in proposals],
+        "tasks": [{"id": t.id, "title": t.title, "status": t.status, "priority": t.priority} for t in tasks],
+    }
+
+
+@router.post("/users/{user_id}/recalculate")
+def admin_recalculate_user(
+    user_id: int,
+    db: Session = Depends(get_db),
+    admin_user: User = Depends(require_admin),
+):
+    u = db.query(User).filter(User.id == user_id).first()
+    if not u:
+        raise HTTPException(status_code=404, detail="User not found")
+    analytics = strategy_service.recalculate_user_analytics(db, u)
+    record_system_event("INFO", "admin_analytics", f"Admin {admin_user.email} recalculated analytics for {u.email}")
+    return {"status": "ok", "user_id": u.id, "analytics": analytics}
 
 
 @router.post("/test-ai")

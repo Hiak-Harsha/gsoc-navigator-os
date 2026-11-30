@@ -1,6 +1,10 @@
+import re
+import socket
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+
+from app.config import settings
 
 from app.auth import (
     create_access_token,
@@ -16,12 +20,38 @@ from app.schemas.user import TokenOut, UserLogin, UserOut, UserRegister
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
+EMAIL_REGEX = re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
+DISPOSABLE_DOMAINS = {
+    "mailinator.com",
+    "tempmail.com",
+    "temp-mail.org",
+    "guerrillamail.com",
+    "10minutemail.com",
+    "yopmail.com",
+    "trashmail.com",
+    "fakeinbox.com",
+    "throwawaymail.com",
+}
+
+
+def validate_real_email(email: str) -> str:
+    email_norm = email.strip().lower()
+    if not EMAIL_REGEX.match(email_norm) or ".." in email_norm:
+        raise HTTPException(status_code=400, detail="Please enter a valid real email address (e.g. name@gmail.com).")
+    domain = email_norm.split("@", 1)[1]
+    if domain in DISPOSABLE_DOMAINS:
+        raise HTTPException(status_code=400, detail="Disposable email addresses are not allowed. Please use a real email.")
+    if settings.ENVIRONMENT == "production":
+        try:
+            socket.getaddrinfo(domain, None)
+        except socket.gaierror:
+            raise HTTPException(status_code=400, detail=f"Email domain '{domain}' could not be verified. Please use a real email.")
+    return email_norm
+
 
 @router.post("/register", response_model=TokenOut, status_code=status.HTTP_201_CREATED)
 def register(payload: UserRegister, db: Session = Depends(get_db)):
-    email_norm = payload.email.strip().lower()
-    if not email_norm or "@" not in email_norm:
-        raise HTTPException(status_code=400, detail="Valid email address is required.")
+    email_norm = validate_real_email(payload.email)
     if len(payload.password) < 6:
         raise HTTPException(status_code=400, detail="Password must be at least 6 characters.")
 

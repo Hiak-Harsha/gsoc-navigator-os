@@ -61,6 +61,8 @@ export const api = {
 
   // Admin Diagnostics
   getAdminOverview: () => apiFetch<any>('/admin/overview'),
+  adminGetUserDetails: (userId: number) => apiFetch<any>(`/admin/users/${userId}`),
+  adminRecalculateUser: (userId: number) => apiFetch<any>(`/admin/users/${userId}/recalculate`, { method: 'POST' }),
   adminSyncUser: (userId: number) => apiFetch<any>(`/admin/sync-user/${userId}`, { method: 'POST' }),
   adminTestAi: () => apiFetch<any>('/admin/test-ai', { method: 'POST' }),
   adminBackupDb: () => apiFetch<any>('/admin/backup-db', { method: 'POST' }),

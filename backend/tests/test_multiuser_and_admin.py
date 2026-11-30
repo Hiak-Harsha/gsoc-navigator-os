@@ -138,3 +138,32 @@ def test_personalized_onboarding_and_org_isolation():
         if o["id"] == target_org_id
     )
     assert before_cpp == after_cpp
+
+
+def test_real_email_validation_and_admin_user_details():
+    bad_fmt = client.post(
+        "/api/auth/register",
+        json={"name": "Bad", "email": "not-an-email", "password": "password123"},
+    )
+    assert bad_fmt.status_code == 400
+
+    disposable = client.post(
+        "/api/auth/register",
+        json={"name": "Fake", "email": "spam@mailinator.com", "password": "password123"},
+    )
+    assert disposable.status_code == 400
+
+    admin_headers = get_or_register_headers(
+        client,
+        email=settings.ADMIN_EMAIL,
+        name="Harsha (Admin)",
+        github_username=settings.ADMIN_GITHUB_USERNAME,
+    )
+    overview = client.get("/api/admin/overview", headers=admin_headers).json()
+    uid = overview["users"][0]["id"]
+    details = client.get(f"/api/admin/users/{uid}", headers=admin_headers)
+    assert details.status_code == 200
+    assert "analytics" in details.json()
+    recalc = client.post(f"/api/admin/users/{uid}/recalculate", headers=admin_headers)
+    assert recalc.status_code == 200
+    assert recalc.json()["status"] == "ok"

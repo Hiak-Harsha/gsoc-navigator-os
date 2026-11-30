@@ -86,6 +86,7 @@ def get_dashboard_overview(
         .filter(UserOrganizationPreference.user_id == user.id, UserOrganizationPreference.is_shortlisted == True)
         .count()
     )
+    analytics = strategy_service.recalculate_user_analytics(db, user)
     total_contributions = db.query(Contribution).filter(Contribution.user_id == user.id).count()
     proposals_count = db.query(Proposal).filter(Proposal.user_id == user.id).count()
     unread_notifications = (
@@ -100,17 +101,20 @@ def get_dashboard_overview(
     return {
         "user": {
             "name": user.name,
-            "stage": user.current_stage,
-            "readiness_score": user.overall_readiness_score,
+            "stage": analytics["stage"],
+            "readiness_score": analytics["readiness_score"],
             "university": user.university,
             "grad_year": user.graduation_year,
         },
         "stats": {
             "shortlisted_orgs": shortlisted_orgs,
             "total_contributions": total_contributions,
+            "merged_prs": analytics["merged_prs"],
+            "open_prs": analytics["open_prs"],
             "proposals_drafted": proposals_count,
             "unread_notifications": unread_notifications,
             "pending_tasks": pending_tasks,
+            "completed_tasks": analytics["completed_tasks"],
         },
         "system_status": {
             "monitoring_active": True,
@@ -190,4 +194,5 @@ def update_task_status(
     task.status = status
     task.updated_at = datetime.now(timezone.utc)
     db.commit()
+    strategy_service.recalculate_user_analytics(db, current_user)
     return {"status": "success", "task_id": task.id, "new_status": task.status}
