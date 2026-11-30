@@ -238,20 +238,23 @@ export const AdminView: React.FC<AdminViewProps> = ({ showToast }) => {
                   <td className="py-2.5 pr-3 text-[var(--ink-muted)]">
                     {u.last_login_at ? new Date(u.last_login_at).toLocaleString() : '—'}
                   </td>
-                  <td className="py-2.5 text-right space-x-1.5">
-                    <Button variant="outline" onClick={() => handleInspectUser(u.id)}>
-                      Details
-                    </Button>
-                    <Button variant="outline" onClick={() => handleRecalculateUser(u.id)}>
-                      Recalc ({u.overall_readiness_score}%)
-                    </Button>
-                    <Button
-                      variant="outline"
-                      disabled={!u.github_username || syncingUserId === u.id}
-                      onClick={() => handleSyncUser(u.id)}
-                    >
-                      {syncingUserId === u.id ? 'Syncing...' : 'Sync PRs'}
-                    </Button>
+                  <td className="py-2.5 align-middle">
+                    <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                      <Button size="sm" variant="outline" onClick={() => handleInspectUser(u.id)}>
+                        Details
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => handleRecalculateUser(u.id)}>
+                        Recalc ({u.overall_readiness_score}%)
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={!u.github_username || syncingUserId === u.id}
+                        onClick={() => handleSyncUser(u.id)}
+                      >
+                        {syncingUserId === u.id ? 'Syncing...' : 'Sync PRs'}
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -339,6 +342,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ showToast }) => {
                   </span>
                 </div>
                 <Button
+                  size="sm"
                   variant="outline"
                   disabled={restoringFile === b.filename}
                   onClick={() => handleRollbackDb(b.filename)}
