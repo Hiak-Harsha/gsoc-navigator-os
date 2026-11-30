@@ -53,6 +53,21 @@ def _create_dedup_notification(
 
 class PRMonitorService:
     @staticmethod
+    def _gh_get(url: str, token: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "GSoC-Navigator-Live-Monitor",
+        }
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except Exception:
+            return None
+
+    @staticmethod
     def get_pr_details(owner: str, repo: str, pr_number: int, token: Optional[str] = None) -> Dict[str, Any]:
         token = token or get_github_token()
         headers = {

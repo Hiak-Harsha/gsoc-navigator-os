@@ -26,7 +26,10 @@ wheels/
 
 # SQLite Database & Environment secrets
 *.db
+*.db-shm
+*.db-wal
 *.sqlite3
+test_gsoc_navigator.db*
 backend/backups/
 .env
 .env.local

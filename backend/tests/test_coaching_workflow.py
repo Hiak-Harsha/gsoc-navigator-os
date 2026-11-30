@@ -6,6 +6,7 @@ client = TestClient(app)
 
 def test_coaching_workflow_state_progression(auth_headers):
     """Test E: 8-Step Contribution Coaching Workflow."""
+    client.get("/api/organizations", headers=auth_headers)
     issues = client.get("/api/issues", headers=auth_headers).json()
     target_issue = issues[0]
 

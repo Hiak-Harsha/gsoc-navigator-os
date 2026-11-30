@@ -85,3 +85,9 @@ def test_sole_admin_access_control():
     backup_res = client.post("/api/admin/backup-db", headers=admin_headers)
     assert backup_res.status_code == 200
     assert backup_res.json()["status"] in ("ok", "skipped")
+
+    # Test admin sync-user endpoint does not crash (even when offline/mocked)
+    users = overview.json()["users"]
+    target_id = users[0]["id"]
+    sync_res = client.post(f"/api/admin/sync-user/{target_id}", headers=admin_headers)
+    assert sync_res.status_code == 200
