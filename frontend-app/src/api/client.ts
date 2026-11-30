@@ -157,5 +157,7 @@ export const api = {
   getNotifications: (unreadOnly: boolean = false) =>
     apiFetch<any[]>(`/monitoring/notifications?unread_only=${unreadOnly}`),
   markNotificationRead: (id: number) =>
-    apiFetch<any>(`/monitoring/notifications/${id}/read`, { method: 'PUT' })
+    apiFetch<any>(`/monitoring/notifications/${id}/read`, { method: 'PUT' }),
+  markAllNotificationsRead: () =>
+    apiFetch<any>('/monitoring/notifications/read-all', { method: 'PUT' }),
 };

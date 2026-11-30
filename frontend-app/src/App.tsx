@@ -376,7 +376,12 @@ export function App() {
           {currentView === 'project-ideas' && <ProjectIdeasView onNavigate={setCurrentView} />}
           {currentView === 'proposals' && <ProposalStudioView showToast={showToast} />}
           {currentView === 'timeline' && <TimelineView />}
-          {currentView === 'notifications' && <NotificationsView showToast={showToast} />}
+          {currentView === 'notifications' && (
+            <NotificationsView
+              showToast={showToast}
+              onNotificationsRead={() => setUnreadNotifications(0)}
+            />
+          )}
           {currentView === 'settings' && <SettingsView showToast={showToast} />}
           {currentView === 'admin' && userProfile?.is_admin && <AdminView showToast={showToast} />}
         </main>

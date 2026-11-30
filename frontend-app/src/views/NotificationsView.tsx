@@ -7,9 +7,10 @@ import { cn } from '../lib/utils';
 
 export interface NotificationsViewProps {
   showToast?: (msg: string, error?: boolean) => void;
+  onNotificationsRead?: () => void;
 }
 
-export const NotificationsView: React.FC<NotificationsViewProps> = ({ showToast }) => {
+export const NotificationsView: React.FC<NotificationsViewProps> = ({ showToast, onNotificationsRead }) => {
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -22,6 +23,11 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({ showToast 
       setLoading(true);
       const data = await api.getNotifications();
       setNotifications(data);
+      // Automatically clear unread badge once the user opens and views notifications
+      if (data.some((n: any) => !n.is_read)) {
+        await api.markAllNotificationsRead().catch(() => {});
+        onNotificationsRead?.();
+      }
     } catch (err) {
       console.error(err);
     } finally {

@@ -44,6 +44,20 @@ def list_notifications(
         query = query.filter(Notification.is_read == False)
     return query.order_by(Notification.created_at.desc()).all()
 
+@router.put("/notifications/read-all")
+def mark_all_read(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    updated = (
+        db.query(Notification)
+        .filter(Notification.user_id == current_user.id, Notification.is_read == False)
+        .update({"is_read": True}, synchronize_session=False)
+    )
+    db.commit()
+    return {"status": "success", "marked_read": updated}
+
+
 @router.put("/notifications/{notification_id}/read")
 def mark_read(
     notification_id: int,
