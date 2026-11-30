@@ -108,7 +108,11 @@ class PRMonitorService:
                 result["title"] = pr_data.get("title")
                 result["html_url"] = pr_data.get("html_url")
         except Exception as e:
-            result["alerts"].append(f"Could not fetch PR details: {str(e)}")
+            err_msg = str(e)
+            if "403" in err_msg or "rate limit" in err_msg.lower():
+                result["rate_limited"] = True
+            else:
+                result["alerts"].append(f"GitHub sync pending ({err_msg})")
             return result
 
         head_sha = result["head_sha"]
@@ -189,6 +193,9 @@ class PRMonitorService:
             if not m:
                 continue
             owner, repo_name, pr_num_str = m.group(1), m.group(2), m.group(3)
+            # Skip PRs opened on the user's own personal repositories (only track external/org PRs)
+            if owner.lower() == username.lower():
+                continue
             pr_num = int(pr_num_str)
             state = item.get("state", "open")
             is_merged = bool(item.get("pull_request", {}).get("merged_at"))
