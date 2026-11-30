@@ -168,7 +168,7 @@ export function App() {
     if (isAuthenticated) {
       refreshCoreState();
     }
-  }, [currentView, isAuthenticated, refreshCoreState]);
+  }, [isAuthenticated, refreshCoreState]);
 
   useEffect(() => {
     if (!isAuthenticated) return;

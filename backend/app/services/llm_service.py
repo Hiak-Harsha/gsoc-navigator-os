@@ -1,5 +1,6 @@
 import json
 import re
+import time
 import httpx
 from typing import Optional, Dict, Any, List, Tuple
 from app.config import settings
@@ -8,7 +9,7 @@ from app.config import settings
 class LLMService:
     """
     Hybrid AI abstraction layer supporting local/remote Ollama (default llama3.2:latest),
-    Google Gemini, and a deterministic rule-based engine fallback.
+    Google Gemini, OpenAI, and a deterministic rule-based engine fallback.
     """
 
     def __init__(self):
@@ -17,6 +18,8 @@ class LLMService:
         self.ollama_model = settings.OLLAMA_MODEL
         self.gemini_key = settings.GEMINI_API_KEY
         self.openai_key = settings.OPENAI_API_KEY
+        self._health_cache: Optional[Dict[str, Any]] = None
+        self._health_cache_ts: float = 0.0
 
     async def probe_ollama(self) -> Dict[str, Any]:
         """Check whether an Ollama daemon is reachable and which models are loaded."""
@@ -36,7 +39,17 @@ class LLMService:
         return {"reachable": False, "models": []}
 
     async def check_health(self) -> Dict[str, Any]:
-        """Diagnose AI service status across Ollama, Gemini, and deterministic fallback."""
+        """Diagnose AI service status across Ollama, Gemini, OpenAI, and deterministic fallback (cached 60s)."""
+        now = time.monotonic()
+        if self._health_cache is not None and (now - self._health_cache_ts) < 60.0:
+            return self._health_cache
+
+        res = await self._compute_health()
+        self._health_cache = res
+        self._health_cache_ts = now
+        return res
+
+    async def _compute_health(self) -> Dict[str, Any]:
         ollama = await self.probe_ollama()
         if ollama.get("reachable") and self.provider in ["auto", "ollama"]:
             return {
