@@ -6,14 +6,19 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 from datetime import datetime, timezone
 from app.config import settings
 
+# Normalize Render/Heroku postgres:// URLs for SQLAlchemy 2.0
+db_url = settings.DATABASE_URL
+if db_url.startswith("postgres://"):
+    db_url = db_url.replace("postgres://", "postgresql://", 1)
+
 # Connection arguments: SQLite concurrency vs PostgreSQL pooling
-is_sqlite = settings.DATABASE_URL.startswith("sqlite")
+is_sqlite = db_url.startswith("sqlite")
 connect_args = {"check_same_thread": False, "timeout": 30} if is_sqlite else {}
 engine_kwargs = {"connect_args": connect_args, "echo": False}
 if not is_sqlite:
     engine_kwargs.update({"pool_pre_ping": True, "pool_size": 10, "max_overflow": 20})
 
-engine = create_engine(settings.DATABASE_URL, **engine_kwargs)
+engine = create_engine(db_url, **engine_kwargs)
 
 if is_sqlite:
     @event.listens_for(engine, "connect")
