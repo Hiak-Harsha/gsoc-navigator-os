@@ -66,6 +66,7 @@ class UserUpdate(BaseModel):
     academic_stage: Optional[str] = None
     github_username: Optional[str] = None
     github_token: Optional[str] = None
+    gemini_api_key: Optional[str] = None
     interests: Optional[str] = None
     current_level: Optional[str] = None
     overall_readiness_score: Optional[float] = None
@@ -74,6 +75,7 @@ class UserUpdate(BaseModel):
 class UserOut(UserBase):
     id: int
     is_admin: bool = False
+    has_gemini_key: bool = False
     onboarding_completed: bool = False
     preferred_languages: str = "[]"
     target_domains: str = "[]"

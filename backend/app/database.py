@@ -146,6 +146,7 @@ def init_db():
                     "password_hash": "VARCHAR(255)",
                     "is_admin": "BOOLEAN NOT NULL DEFAULT 0",
                     "github_token": "VARCHAR(255)",
+                    "gemini_api_key": "VARCHAR(255)",
                     "last_login_at": "DATETIME",
                     "last_github_sync_at": "DATETIME",
                     "onboarding_completed": "BOOLEAN NOT NULL DEFAULT 0",

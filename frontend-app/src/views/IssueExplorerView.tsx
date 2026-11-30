@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import { ArrowRight, Bug, Clock, ExternalLink } from 'lucide-react';
 import { Badge, type BadgeTone } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { FormattedMarkdown } from '../components/ui/FormattedMarkdown';
 import { cn, safeParseJson } from '../lib/utils';
 
 export const IssueExplorerView: React.FC<{ onStartCoaching: (issueId: number) => void }> = ({
@@ -135,9 +136,9 @@ export const IssueExplorerView: React.FC<{ onStartCoaching: (issueId: number) =>
                 </div>
 
                 {iss.body && (
-                  <p className="rounded-xl border bg-[var(--surface-elevated)] p-3.5 text-[12.5px] leading-relaxed text-[var(--ink-secondary)]">
-                    {iss.body}
-                  </p>
+                  <div className="rounded-xl border bg-[var(--surface-elevated)] p-4">
+                    <FormattedMarkdown content={iss.body} />
+                  </div>
                 )}
 
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import { ArrowLeft, ArrowRight, GraduationCap } from 'lucide-react';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { FormattedMarkdown } from '../components/ui/FormattedMarkdown';
 import { cn } from '../lib/utils';
 
 export interface ContributionMentorViewProps {
@@ -211,9 +212,9 @@ export const ContributionMentorView: React.FC<ContributionMentorViewProps> = ({
         <div className="space-y-5">
           <section className="rounded-2xl border bg-[var(--surface)] p-5 shadow-apple space-y-3">
             <h3 className="text-[14px] font-semibold text-[var(--ink)]">Target Problem</h3>
-            <p className="rounded-xl border bg-[var(--surface-elevated)] p-3.5 text-[12.5px] leading-relaxed text-[var(--ink-secondary)]">
-              {issue.body}
-            </p>
+            <div className="rounded-xl border bg-[var(--surface-elevated)] p-4">
+              <FormattedMarkdown content={issue.body || ''} />
+            </div>
           </section>
 
           <section className="rounded-2xl border bg-[var(--surface)] p-5 shadow-apple space-y-3">

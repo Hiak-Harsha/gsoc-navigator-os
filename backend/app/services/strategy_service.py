@@ -210,7 +210,10 @@ class StrategyService:
         user_prompt = f"Portfolio:\n{json.dumps(compact_context)}"
 
         raw_text, source = await llm_service.analyze_with_meta(
-            user_prompt, system_prompt=system_prompt, json_mode=True
+            user_prompt,
+            system_prompt=system_prompt,
+            json_mode=True,
+            gemini_key=getattr(user, "gemini_api_key", None),
         )
         parsed = llm_service.extract_json(raw_text) if source != "heuristic" else None
 
@@ -312,7 +315,11 @@ class StrategyService:
             f"User Question: {question}"
         )
 
-        text, source = await llm_service.analyze_with_meta(prompt, system_prompt=system_prompt)
+        text, source = await llm_service.analyze_with_meta(
+            prompt,
+            system_prompt=system_prompt,
+            gemini_key=getattr(user, "gemini_api_key", None),
+        )
         if source == "heuristic":
             text = (
                 f"Portfolio Snapshot ({snap['contributor']['readiness_score']}% readiness): "

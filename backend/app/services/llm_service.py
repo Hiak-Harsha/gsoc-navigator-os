@@ -93,9 +93,9 @@ class LLMService:
         }
 
     async def analyze_with_meta(
-        self, prompt: str, system_prompt: str = "", json_mode: bool = False
+        self, prompt: str, system_prompt: str = "", json_mode: bool = False, gemini_key: Optional[str] = None
     ) -> Tuple[str, str]:
-        """Execute prompt using Ollama -> Gemini -> Heuristic fallback, returning (text, source)."""
+        """Execute prompt using Ollama -> Gemini -> OpenAI -> Heuristic fallback, returning (text, source)."""
         if self.provider in ["auto", "ollama"]:
             ollama = await self.probe_ollama()
             if ollama.get("reachable"):
@@ -106,9 +106,10 @@ class LLMService:
                 except Exception as e:
                     print(f"[LLMService] Ollama error: {repr(e)}. Checking secondary providers.")
 
-        if self.gemini_key and self.provider in ["auto", "gemini"]:
+        active_gemini = (gemini_key or "").strip() or self.gemini_key
+        if active_gemini and self.provider in ["auto", "gemini"]:
             try:
-                text = await self._call_gemini(prompt, system_prompt)
+                text = await self._call_gemini(prompt, system_prompt, api_key=active_gemini)
                 return text, "gemini"
             except Exception as e:
                 print(f"[LLMService] Gemini error: {e}. Checking OpenAI / heuristic fallback.")
@@ -122,8 +123,8 @@ class LLMService:
 
         return self._deterministic_fallback(prompt, system_prompt), "heuristic"
 
-    async def analyze_text(self, prompt: str, system_prompt: str = "") -> str:
-        text, _ = await self.analyze_with_meta(prompt, system_prompt=system_prompt)
+    async def analyze_text(self, prompt: str, system_prompt: str = "", gemini_key: Optional[str] = None) -> str:
+        text, _ = await self.analyze_with_meta(prompt, system_prompt=system_prompt, gemini_key=gemini_key)
         return text
 
     async def _call_ollama(
@@ -150,7 +151,8 @@ class LLMService:
             data = resp.json()
             return data.get("message", {}).get("content", "").strip()
 
-    async def _call_gemini(self, prompt: str, system_prompt: str) -> str:
+    async def _call_gemini(self, prompt: str, system_prompt: str, api_key: Optional[str] = None) -> str:
+        key = (api_key or "").strip() or self.gemini_key
         candidate_models = ["gemini-flash-lite-latest", "gemini-2.5-flash-lite"]
         payload = {
             "contents": [
@@ -165,7 +167,7 @@ class LLMService:
         last_err = None
         async with httpx.AsyncClient(timeout=30.0) as client:
             for model in candidate_models:
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={self.gemini_key}"
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
                 try:
                     resp = await client.post(url, json=payload)
                     if resp.status_code == 200:

@@ -20,6 +20,11 @@ class User(Base):
     academic_stage = Column(String(100), default="Undergraduate")
     github_username = Column(String(100), nullable=True, index=True)
     github_token = Column(String(255), nullable=True)
+    gemini_api_key = Column(String(255), nullable=True)
+
+    @property
+    def has_gemini_key(self) -> bool:
+        return bool(self.gemini_api_key)
     interests = Column(Text, default="Open-source software engineering")
     current_level = Column(String(100), default="Developing practical engineering and open-source skills")
 
