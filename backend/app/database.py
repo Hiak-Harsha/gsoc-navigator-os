@@ -174,3 +174,29 @@ def init_db():
                 conn.commit()
         except Exception as e:
             print(f"[DB Evolution Notice] {e}")
+    else:
+        # Safe idempotent column evolution for PostgreSQL deployments
+        try:
+            with engine.connect() as conn:
+                pg_user_cols = {
+                    "password_hash": "VARCHAR(255)",
+                    "is_admin": "BOOLEAN NOT NULL DEFAULT FALSE",
+                    "github_token": "VARCHAR(255)",
+                    "gemini_api_key": "VARCHAR(255)",
+                    "last_login_at": "TIMESTAMP",
+                    "last_github_sync_at": "TIMESTAMP",
+                    "onboarding_completed": "BOOLEAN NOT NULL DEFAULT FALSE",
+                    "preferred_languages": "TEXT DEFAULT '[]'",
+                    "target_domains": "TEXT DEFAULT '[]'",
+                    "gsoc_goal": "VARCHAR(255) DEFAULT 'GSoC 2027 Contributor'",
+                    "weekly_hours": "INTEGER DEFAULT 10",
+                    "experience_level": "VARCHAR(100) DEFAULT 'Intermediate'",
+                }
+                for col, col_type in pg_user_cols.items():
+                    conn.exec_driver_sql(f"ALTER TABLE users ADD COLUMN IF NOT EXISTS {col} {col_type}")
+                admin_email = settings.ADMIN_EMAIL.strip().lower()
+                conn.exec_driver_sql("UPDATE users SET is_admin = FALSE")
+                conn.exec_driver_sql("UPDATE users SET is_admin = TRUE WHERE lower(email) = :admin_email", {"admin_email": admin_email})
+                conn.commit()
+        except Exception as e:
+            print(f"[PG DB Evolution Notice] {e}")
