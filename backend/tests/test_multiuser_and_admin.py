@@ -126,16 +126,18 @@ def test_personalized_onboarding_and_org_isolation():
 
     orgs_py = client.get("/api/organizations", headers=h_py).json()
     orgs_cpp = client.get("/api/organizations", headers=h_cpp).json()
+    slugs_py = {o["slug"] for o in orgs_py}
+    slugs_cpp = {o["slug"] for o in orgs_cpp}
     assert orgs_py[0]["slug"] != orgs_cpp[0]["slug"]
+    assert slugs_py != slugs_cpp
 
     # Toggling shortlist for py.user must NOT affect cpp.user
-    target_org_id = orgs_py[-1]["id"]
-    before_cpp = next(o["is_shortlisted"] for o in orgs_cpp if o["id"] == target_org_id)
+    target_org_id = orgs_py[0]["id"]
+    before_cpp = next((o["is_shortlisted"] for o in orgs_cpp if o["id"] == target_org_id), False)
     client.post(f"/api/organizations/{target_org_id}/shortlist", headers=h_py)
     after_cpp = next(
-        o["is_shortlisted"]
-        for o in client.get("/api/organizations", headers=h_cpp).json()
-        if o["id"] == target_org_id
+        (o["is_shortlisted"] for o in client.get("/api/organizations", headers=h_cpp).json() if o["id"] == target_org_id),
+        False,
     )
     assert before_cpp == after_cpp
 

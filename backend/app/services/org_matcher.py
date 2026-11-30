@@ -351,6 +351,210 @@ class OrgMatcherService:
                     "test_instructions": "make check"
                 }
             ]
+        },
+        {
+            "name": "LLVM Compiler Infrastructure",
+            "slug": "llvm",
+            "website": "https://llvm.org/",
+            "gsoc_url": "https://summerofcode.withgoogle.com/programs/2026/organizations/llvm-compiler-infrastructure",
+            "description": "World-class compiler, toolchain, and static analysis infrastructure in C++.",
+            "past_participation_years": json.dumps([2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]),
+            "is_confirmed_2027": False,
+            "annual_slots": "15-25 slots/yr",
+            "competition_level": "High",
+            "target_contributions_required": 3,
+            "contribution_breakdown": "1 Clang/LLVM Starter Fix + 1 IR Pass PR + Design RFC",
+            "portfolio_role": "Systems / Compilers",
+            "acceptance_probability_rating": "Medium-High (72%)",
+            "primary_languages": json.dumps(["C++", "C"]),
+            "topics": json.dumps(["Compilers", "Systems", "Tooling", "Static Analysis"]),
+            "community_channel": "LLVM Discourse / Discord",
+            "contribution_guide_url": "https://llvm.org/docs/Contributing.html",
+            "ideas_list_url": "https://llvm.org/OpenProjects.html",
+            "repositories": [
+                {
+                    "name": "llvm-project",
+                    "full_name": "llvm/llvm-project",
+                    "html_url": "https://github.com/llvm/llvm-project",
+                    "primary_language": "C++",
+                    "stars_count": 30000,
+                    "open_issues_count": 5000,
+                    "architecture_summary": "LLVM IR in llvm/, C/C++ frontend in clang/, linker in lld/.",
+                    "entry_points": json.dumps(["llvm/lib/Transforms", "clang/lib/Sema"]),
+                    "build_instructions": "cmake -G Ninja ../llvm && ninja check-llvm",
+                    "test_instructions": "ninja check-clang"
+                }
+            ]
+        },
+        {
+            "name": "CNCF / Kubernetes",
+            "slug": "kubernetes",
+            "website": "https://kubernetes.io/",
+            "gsoc_url": "https://summerofcode.withgoogle.com/programs/2026/organizations/cncf",
+            "description": "Cloud-native container orchestration, Go APIs, CLI tooling, and distributed systems.",
+            "past_participation_years": json.dumps([2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]),
+            "is_confirmed_2027": False,
+            "annual_slots": "12-20 slots/yr",
+            "competition_level": "Medium-High",
+            "target_contributions_required": 3,
+            "contribution_breakdown": "1 Good-First-Issue + 1 Controller/CLI PR + KEP/Proposal",
+            "portfolio_role": "Cloud / Go Systems",
+            "acceptance_probability_rating": "High (78%)",
+            "primary_languages": json.dumps(["Go", "TypeScript"]),
+            "topics": json.dumps(["Cloud", "Systems", "APIs", "Tooling"]),
+            "community_channel": "Kubernetes Slack",
+            "contribution_guide_url": "https://www.kubernetes.dev/docs/guide/",
+            "ideas_list_url": "https://github.com/cncf/mentoring",
+            "repositories": [
+                {
+                    "name": "kubernetes",
+                    "full_name": "kubernetes/kubernetes",
+                    "html_url": "https://github.com/kubernetes/kubernetes",
+                    "primary_language": "Go",
+                    "stars_count": 112000,
+                    "open_issues_count": 2100,
+                    "architecture_summary": "API machinery in staging/, controllers in pkg/controller/, CLI in pkg/kubectl/.",
+                    "entry_points": json.dumps(["cmd/kube-apiserver/apiserver.go", "pkg/controller"]),
+                    "build_instructions": "make WHAT=cmd/kubectl",
+                    "test_instructions": "go test ./pkg/..."
+                }
+            ]
+        },
+        {
+            "name": "Servo",
+            "slug": "servo",
+            "website": "https://servo.org/",
+            "gsoc_url": "https://summerofcode.withgoogle.com/programs/2026/organizations/servo",
+            "description": "HIGH PROBABILITY: Parallel web browser rendering engine written in Rust.",
+            "past_participation_years": json.dumps([2023, 2024, 2025, 2026]),
+            "is_confirmed_2027": False,
+            "annual_slots": "5-8 slots/yr",
+            "competition_level": "Low-Medium",
+            "target_contributions_required": 2,
+            "contribution_breakdown": "1 WPT/DOM Fix + 1 Layout/Script Rust PR",
+            "portfolio_role": "Rust / Systems",
+            "acceptance_probability_rating": "High (84%)",
+            "primary_languages": json.dumps(["Rust"]),
+            "topics": json.dumps(["Systems", "Web", "Compilers", "Tooling"]),
+            "community_channel": "Servo Zulip",
+            "contribution_guide_url": "https://book.servo.org/",
+            "ideas_list_url": "https://github.com/servo/servo/wiki/GSoC",
+            "repositories": [
+                {
+                    "name": "servo",
+                    "full_name": "servo/servo",
+                    "html_url": "https://github.com/servo/servo",
+                    "primary_language": "Rust",
+                    "stars_count": 29000,
+                    "open_issues_count": 1800,
+                    "architecture_summary": "DOM/Script in components/script/, layout in components/layout_2020/.",
+                    "entry_points": json.dumps(["components/servo/lib.rs", "components/script/lib.rs"]),
+                    "build_instructions": "./mach build --dev",
+                    "test_instructions": "./mach test-unit"
+                }
+            ]
+        },
+        {
+            "name": "JabRef",
+            "slug": "jabref",
+            "website": "https://www.jabref.org/",
+            "gsoc_url": "https://summerofcode.withgoogle.com/programs/2026/organizations/jabref",
+            "description": "HIGH PROBABILITY: Open-source bibliography & research reference manager built in Java & JavaFX.",
+            "past_participation_years": json.dumps([2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]),
+            "is_confirmed_2027": False,
+            "annual_slots": "5-8 slots/yr",
+            "competition_level": "Low-Medium",
+            "target_contributions_required": 2,
+            "contribution_breakdown": "1 Good-First-Issue + 1 Feature/Parser PR",
+            "portfolio_role": "Java / Desktop Apps",
+            "acceptance_probability_rating": "Very High (86%)",
+            "primary_languages": json.dumps(["Java"]),
+            "topics": json.dumps(["Education", "Desktop Apps", "Databases", "APIs"]),
+            "community_channel": "JabRef Gitter / Discourse",
+            "contribution_guide_url": "https://devdocs.jabref.org/getting-into-the-code/",
+            "ideas_list_url": "https://github.com/JabRef/jabref/wiki/GSoC",
+            "repositories": [
+                {
+                    "name": "jabref",
+                    "full_name": "JabRef/jabref",
+                    "html_url": "https://github.com/JabRef/jabref",
+                    "primary_language": "Java",
+                    "stars_count": 3700,
+                    "open_issues_count": 750,
+                    "architecture_summary": "Logic in org.jabref.logic, GUI in org.jabref.gui.",
+                    "entry_points": json.dumps(["src/main/java/org/jabref/gui/JabRefGUI.java"]),
+                    "build_instructions": "./gradlew run",
+                    "test_instructions": "./gradlew test"
+                }
+            ]
+        },
+        {
+            "name": "Oppia Foundation",
+            "slug": "oppia",
+            "website": "https://www.oppia.org/",
+            "gsoc_url": "https://summerofcode.withgoogle.com/programs/2026/organizations/oppia-foundation",
+            "description": "HIGH PROBABILITY: Interactive online learning platform in TypeScript, Angular, and Python.",
+            "past_participation_years": json.dumps([2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]),
+            "is_confirmed_2027": False,
+            "annual_slots": "8-14 slots/yr",
+            "competition_level": "Medium",
+            "target_contributions_required": 2,
+            "contribution_breakdown": "1 Starter Bug PR + 1 Full-Stack Feature PR",
+            "portfolio_role": "Web / TypeScript / Education",
+            "acceptance_probability_rating": "High (82%)",
+            "primary_languages": json.dumps(["TypeScript", "JavaScript", "Python"]),
+            "topics": json.dumps(["Web", "Education", "APIs", "Databases"]),
+            "community_channel": "Oppia GitHub Discussions",
+            "contribution_guide_url": "https://github.com/oppia/oppia/wiki",
+            "ideas_list_url": "https://github.com/oppia/oppia/wiki/Google-Summer-of-Code",
+            "repositories": [
+                {
+                    "name": "oppia",
+                    "full_name": "oppia/oppia",
+                    "html_url": "https://github.com/oppia/oppia",
+                    "primary_language": "TypeScript",
+                    "stars_count": 6100,
+                    "open_issues_count": 900,
+                    "architecture_summary": "Angular/TS frontend in core/templates/, Python backend in core/domain/.",
+                    "entry_points": json.dumps(["core/templates/App.ts", "core/controllers/base.py"]),
+                    "build_instructions": "python -m scripts.start",
+                    "test_instructions": "python -m scripts.run_frontend_tests"
+                }
+            ]
+        },
+        {
+            "name": "scikit-learn",
+            "slug": "scikit-learn",
+            "website": "https://scikit-learn.org/",
+            "gsoc_url": "https://summerofcode.withgoogle.com/programs/2026/organizations/scikit-learn",
+            "description": "Machine learning in Python: estimators, pipelines, and numerical algorithms.",
+            "past_participation_years": json.dumps([2020, 2021, 2022, 2023, 2024, 2025, 2026]),
+            "is_confirmed_2027": False,
+            "annual_slots": "4-8 slots/yr",
+            "competition_level": "High",
+            "target_contributions_required": 3,
+            "contribution_breakdown": "1 Doc/Easy Issue + 1 Estimator Fix + Benchmark PR",
+            "portfolio_role": "AI / ML & Data Science",
+            "acceptance_probability_rating": "Medium-High (74%)",
+            "primary_languages": json.dumps(["Python", "Cython"]),
+            "topics": json.dumps(["AI", "ML", "Data Science", "Scientific Computing"]),
+            "community_channel": "scikit-learn Discord / GitHub",
+            "contribution_guide_url": "https://scikit-learn.org/stable/developers/contributing.html",
+            "ideas_list_url": "https://github.com/scikit-learn/scikit-learn/wiki/GSoC",
+            "repositories": [
+                {
+                    "name": "scikit-learn",
+                    "full_name": "scikit-learn/scikit-learn",
+                    "html_url": "https://github.com/scikit-learn/scikit-learn",
+                    "primary_language": "Python",
+                    "stars_count": 61000,
+                    "open_issues_count": 2200,
+                    "architecture_summary": "Estimators in sklearn/, linear models in sklearn/linear_model/, tree/ensemble modules.",
+                    "entry_points": json.dumps(["sklearn/base.py", "sklearn/pipeline.py"]),
+                    "build_instructions": "pip install --no-build-isolation --editable .",
+                    "test_instructions": "pytest sklearn/tests/test_base.py"
+                }
+            ]
         }
     ]
 

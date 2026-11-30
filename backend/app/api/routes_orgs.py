@@ -102,6 +102,14 @@ def list_organizations(
         personalized.append(out)
 
     personalized.sort(key=lambda o: o.fit_score, reverse=True)
+
+    # Filter to genuinely tailored organizations when user has completed onboarding
+    if getattr(current_user, "onboarding_completed", False):
+        tailored = [o for o in personalized if o.is_shortlisted or o.fit_score >= 42.0]
+        if len(tailored) < 4:
+            tailored = personalized[:5]
+        return tailored[:8]
+
     return personalized
 
 

@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_user
 from app.database import get_db
 from app.models.monitoring import Task
+from app.models.organization import UserOrganizationPreference
 from app.models.user import User, Skill
 from app.schemas.user import OnboardingSubmit, UserUpdate, UserOut, SkillCreate, SkillOut
 from app.services.pr_monitor import pr_monitor
@@ -105,6 +106,12 @@ def complete_onboarding(
 
     db.commit()
     db.refresh(current_user)
+
+    # Recompute personalized organization rankings & shortlists for this user
+    db.query(UserOrganizationPreference).filter(UserOrganizationPreference.user_id == current_user.id).delete()
+    db.commit()
+    from app.api.routes_orgs import seed_organizations_if_empty
+    seed_organizations_if_empty(db, current_user)
 
     if current_user.github_username:
         try:
