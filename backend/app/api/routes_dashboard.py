@@ -6,11 +6,12 @@ from datetime import datetime, timezone
 from app.database import get_db
 from app.models.user import User
 from app.models.monitoring import Task, Notification
-from app.models.organization import Organization
+from app.models.organization import Organization, UserOrganizationPreference
 from app.models.contribution import Contribution
 from app.models.proposal import Proposal
 from app.schemas.monitoring import TaskOut
 from app.auth import get_current_user
+from app.services.pr_monitor import pr_monitor
 from app.services.strategy_service import strategy_service
 from app.api.routes_orgs import seed_organizations_if_empty
 
@@ -69,7 +70,22 @@ def get_dashboard_overview(
     seed_organizations_if_empty(db, user)
     seed_default_tasks_if_empty(db, user)
 
-    shortlisted_orgs = db.query(Organization).filter(Organization.is_shortlisted == True).count()
+    # Auto-sync user's GitHub PRs if github_username is set and never synced (or stale > 15 min)
+    if user.github_username:
+        last_sync = user.last_github_sync_at
+        if last_sync and last_sync.tzinfo is None:
+            last_sync = last_sync.replace(tzinfo=timezone.utc)
+        if last_sync is None or (datetime.now(timezone.utc) - last_sync).total_seconds() > 900:
+            try:
+                pr_monitor.sync_user_github_prs(db, user)
+            except Exception:
+                pass
+
+    shortlisted_orgs = (
+        db.query(UserOrganizationPreference)
+        .filter(UserOrganizationPreference.user_id == user.id, UserOrganizationPreference.is_shortlisted == True)
+        .count()
+    )
     total_contributions = db.query(Contribution).filter(Contribution.user_id == user.id).count()
     proposals_count = db.query(Proposal).filter(Proposal.user_id == user.id).count()
     unread_notifications = (

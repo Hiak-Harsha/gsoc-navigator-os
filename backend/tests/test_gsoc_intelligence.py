@@ -37,6 +37,6 @@ def test_organizations_discovery_and_fit_scoring(auth_headers):
     assert sympy_org["is_confirmed_2027"] is False # Accurate verification!
 
     # Toggle shortlist
-    toggle_resp = client.post(f"/api/organizations/{sympy_org['id']}/shortlist")
+    toggle_resp = client.post(f"/api/organizations/{sympy_org['id']}/shortlist", headers=auth_headers)
     assert toggle_resp.status_code == 200
     assert "is_shortlisted" in toggle_resp.json()

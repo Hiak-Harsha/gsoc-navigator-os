@@ -9,7 +9,9 @@ from app.schemas.issue import IssueOut
 from app.services.github_service import github_service
 from app.services.issue_analyzer import issue_analyzer
 from app.auth import get_current_user
+from app.models.organization import Repository, UserOrganizationPreference
 from app.models.user import User
+from app.api.routes_orgs import seed_organizations_if_empty
 
 router = APIRouter(prefix="/issues", tags=["Issues & Bug Discovery"])
 
@@ -21,7 +23,9 @@ def list_issues(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    # Ensure all registered repositories have issues seeded
+    # Ensure organizations and repositories are seeded if DB is fresh
+    if db.query(Repository).count() == 0:
+        seed_organizations_if_empty(db, current_user)
     repos = db.query(Repository).all()
     for repo in repos:
         if db.query(Issue).filter(Issue.repository_id == repo.id).count() == 0:
@@ -35,7 +39,37 @@ def list_issues(
     if difficulty:
         query = query.filter(Issue.difficulty == difficulty)
 
-    return query.order_by(Issue.match_score.desc()).all()
+    raw_issues = query.all()
+    org_prefs = {
+        p.organization_id: p
+        for p in db.query(UserOrganizationPreference).filter(UserOrganizationPreference.user_id == current_user.id).all()
+    }
+    repo_to_org = {r.id: r.organization_id for r in repos}
+
+    personalized_issues = []
+    for iss in raw_issues:
+        out = IssueOut.model_validate(iss)
+        classified = issue_analyzer.analyze_and_classify(
+            {
+                "title": iss.title,
+                "body": iss.body or "",
+                "labels": json.loads(iss.labels or "[]"),
+            },
+            current_user,
+        )
+        score = classified["match_score"]
+        org_id = repo_to_org.get(iss.repository_id)
+        pref = org_prefs.get(org_id) if org_id else None
+        if pref:
+            if pref.is_shortlisted:
+                score = min(99.0, score + 12.0)
+            score = round((score * 0.7) + (pref.fit_score * 0.3), 1)
+        out.match_score = score
+        out.match_rationale = classified["match_rationale"]
+        personalized_issues.append(out)
+
+    personalized_issues.sort(key=lambda i: i.match_score, reverse=True)
+    return personalized_issues
 
 def sync_repo_issues_internal(repo_id: int, db: Session, user):
     repo = db.query(Repository).filter(Repository.id == repo_id).first()

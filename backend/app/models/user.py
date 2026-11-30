@@ -22,6 +22,14 @@ class User(Base):
     github_token = Column(String(255), nullable=True)
     interests = Column(Text, default="Open-source software engineering")
     current_level = Column(String(100), default="Developing practical engineering and open-source skills")
+
+    # Personalized Onboarding Preferences
+    onboarding_completed = Column(Boolean, default=False, nullable=False)
+    preferred_languages = Column(Text, default="[]")
+    target_domains = Column(Text, default="[]")
+    gsoc_goal = Column(String(255), default="GSoC 2027 Contributor")
+    weekly_hours = Column(Integer, default=10)
+    experience_level = Column(String(100), default="Intermediate")
     
     # Progress and readiness scores
     overall_readiness_score = Column(Float, default=15.0)

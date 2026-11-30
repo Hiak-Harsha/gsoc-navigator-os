@@ -88,6 +88,15 @@ export const api = {
   // User Profile & Living Skills
   getProfile: () => apiFetch<any>('/profile'),
   updateProfile: (data: any) => apiFetch<any>('/profile', { method: 'PUT', body: JSON.stringify(data) }),
+  completeOnboarding: (data: {
+    preferred_languages: string[];
+    target_domains: string[];
+    gsoc_goal: string;
+    weekly_hours: number;
+    experience_level: string;
+    github_username?: string;
+    interests?: string;
+  }) => apiFetch<any>('/profile/onboarding', { method: 'POST', body: JSON.stringify(data) }),
   addSkill: (data: any) => apiFetch<any>('/profile/skills', { method: 'POST', body: JSON.stringify(data) }),
 
   // GSoC Intelligence & Timeline

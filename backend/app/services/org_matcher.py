@@ -356,56 +356,93 @@ class OrgMatcherService:
 
     def calculate_fit_score(self, org: Dict[str, Any], user: User) -> Dict[str, Any]:
         """
-        Calculates selection probability & fit score.
+        Calculates personalized selection probability & fit score for a specific user.
         Considers:
-        - Tech stack base (30%)
-        - Historical reliability & Slot allocation (25%)
-        - Community accessibility and mentorship (25%)
-        - Favorable slot-to-applicant competition ratio (20%)
+        - Preferred languages & verified skills overlap (40%)
+        - Target domain / org type alignment (25%)
+        - Historical reliability & community mentorship (20%)
+        - Goal & experience level fit (15%)
         """
-        user_skills = [s.name.lower() for s in user.skills] if user.skills else ["c", "java", "python", "sql", "git"]
+        try:
+            pref_langs = {l.lower() for l in json.loads(getattr(user, "preferred_languages", "[]") or "[]")}
+        except Exception:
+            pref_langs = set()
+        try:
+            pref_domains = {d.lower() for d in json.loads(getattr(user, "target_domains", "[]") or "[]")}
+        except Exception:
+            pref_domains = set()
+
+        # When user completed onboarding, prioritize their chosen languages + verified evidence skills
+        if getattr(user, "onboarding_completed", False) and pref_langs:
+            verified_skills = {s.name.lower() for s in (user.skills or []) if s.verified_evidence}
+            combined_langs = pref_langs | verified_skills
+        else:
+            user_skills = {s.name.lower() for s in user.skills} if user.skills else set()
+            combined_langs = user_skills | pref_langs
+        if not combined_langs:
+            combined_langs = {"python", "git"}
+
         org_languages = [lang.lower() for lang in json.loads(org.get("primary_languages", "[]"))]
+        org_topics = [t.lower() for t in json.loads(org.get("topics", "[]"))]
+        org_text = f"{org.get('name', '')} {org.get('description', '')} {' '.join(org_topics)}".lower()
 
-        # 1. Tech stack base (30%)
-        overlap = set(user_skills).intersection(set(org_languages))
-        tech_score = (len(overlap) / max(len(org_languages), 1)) * 30.0
+        # 1. Language & Skill Match (50%)
+        overlap = combined_langs.intersection(set(org_languages))
+        tech_score = (len(overlap) / max(len(org_languages), 1)) * 50.0
 
-        # 2. Historical reliability & Slot allocation (25%)
+        # 2. Target Domain Alignment (20%)
+        if pref_domains:
+            domain_hits = sum(
+                1 for d in pref_domains
+                if any(tok in org_text for tok in d.replace("/", " ").replace("&", " ").split() if len(tok) > 2)
+            )
+            domain_score = min((domain_hits / max(len(pref_domains), 1)) * 20.0 + (5.0 if domain_hits > 0 else 0.0), 20.0)
+        else:
+            domain_score = 10.0
+
+        # 3. Historical reliability & mentorship (15%)
         years = json.loads(org.get("past_participation_years", "[]"))
-        history_score = min(len(years) * 3.5, 25.0)
-
-        # 3. Community accessibility and mentorship (25%)
         has_guide = bool(org.get("contribution_guide_url"))
         has_channel = bool(org.get("community_channel"))
-        doc_score = (12.5 if has_guide else 0) + (12.5 if has_channel else 0)
+        history_score = min(len(years) * 1.2, 8.0) + (3.5 if has_guide else 0.0) + (3.5 if has_channel else 0.0)
 
-        # 4. Selection Probability Boost for high-slot / low-hype domains (20%)
+        # 4. Experience & Goal Alignment (15%)
+        exp = (getattr(user, "experience_level", "") or "Intermediate").lower()
         is_high_prob = "HIGH PROBABILITY" in org.get("description", "") or org.get("slug") in ["sympy", "metabrainz", "incf", "osgeo", "sunpy", "sugarlabs", "scummvm"]
-        prob_boost = 20.0 if is_high_prob else 10.0
+        if exp == "beginner" and is_high_prob:
+            goal_score = 15.0
+        elif is_high_prob:
+            goal_score = 12.0
+        else:
+            goal_score = 9.0
 
-        total_score = round(tech_score + history_score + doc_score + prob_boost, 1)
+        total_score = round(min(tech_score + domain_score + history_score + goal_score, 99.0), 1)
 
         # Determine missing skills that can be acquired
-        missing_skills = [lang.title() for lang in org_languages if lang not in user_skills]
+        missing_skills = [lang.title() for lang in org_languages if lang not in combined_langs]
 
         reasons = [
-            f"Favorable selection ratio: Active mentors with lower applicant swarm than mainstream mega-orgs.",
+            f"Language match: {', '.join([o.title() for o in overlap])}." if overlap else "New stack opportunity with structured onboarding docs.",
+            f"Domain alignment with your interests ({', '.join([t.title() for t in org_topics[:3]])}).",
             f"Verified GSoC track record across {len(years)} past editions.",
-            f"Core language match: {', '.join([o.title() for o in overlap])}." if overlap else "Learnable stack with clear onboarding documentation."
         ]
+
+        goal_label = getattr(user, "gsoc_goal", "GSoC 2027 Contributor") or "GSoC 2027 Contributor"
+        weekly_hrs = getattr(user, "weekly_hours", 10) or 10
 
         if missing_skills:
             strategy = (
-                f"1. Target skills to pick up: {', '.join(missing_skills)} (Use AI tutorials and docs for fast onboarding).\n"
+                f"Tailored for {goal_label} ({weekly_hrs} hrs/wk):\n"
+                f"1. Pick up {', '.join(missing_skills)} fundamentals alongside repo setup.\n"
                 f"2. Clone repository locally and run the test suite.\n"
-                f"3. Start by solving a Level 1 good-first-issue or documentation fix to introduce yourself to maintainers.\n"
-                f"4. Propose an early draft for GSoC 2027 in their {org.get('community_channel', 'channel')}."
+                f"3. Solve a Level 1 good-first-issue to introduce yourself in {org.get('community_channel', 'community chat')}."
             )
         else:
             strategy = (
-                f"1. Immediate fit: You already know the required languages ({', '.join([o.title() for o in overlap])}).\n"
+                f"Tailored for {goal_label} ({weekly_hrs} hrs/wk):\n"
+                f"1. Immediate stack fit ({', '.join([o.title() for o in overlap])}).\n"
                 f"2. Build the repository locally and run existing tests.\n"
-                f"3. Submit 1-2 bug fixes to demonstrate reliable code review follow-through."
+                f"3. Submit 1-2 targeted PRs and share an early proposal outline in {org.get('community_channel', 'community chat')}."
             )
 
         return {

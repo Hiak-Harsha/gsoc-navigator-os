@@ -10,6 +10,7 @@ import { cn } from './lib/utils';
 // Views
 import { AuthView } from './views/AuthView';
 import { AdminView } from './views/AdminView';
+import { OnboardingView } from './views/OnboardingView';
 import { OverviewView } from './views/OverviewView';
 import { GSoCIntelligenceView } from './views/GSoCIntelligenceView';
 import { OrganizationsView } from './views/OrganizationsView';
@@ -286,6 +287,19 @@ export function App() {
           setUserProfile(user);
           setIsAuthenticated(true);
           setCurrentView('overview');
+        }}
+      />
+    );
+  }
+
+  if (userProfile && userProfile.onboarding_completed === false) {
+    return (
+      <OnboardingView
+        user={userProfile}
+        onCompleted={(updatedUser) => {
+          setUserProfile(updatedUser);
+          setCurrentView('organizations');
+          refreshCoreState();
         }}
       />
     );

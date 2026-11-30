@@ -74,6 +74,12 @@ class UserUpdate(BaseModel):
 class UserOut(UserBase):
     id: int
     is_admin: bool = False
+    onboarding_completed: bool = False
+    preferred_languages: str = "[]"
+    target_domains: str = "[]"
+    gsoc_goal: str = "GSoC 2027 Contributor"
+    weekly_hours: int = 10
+    experience_level: str = "Intermediate"
     overall_readiness_score: float
     current_stage: int
     last_login_at: Optional[datetime] = None
@@ -82,6 +88,16 @@ class UserOut(UserBase):
     updated_at: datetime
     skills: List[SkillOut] = []
     model_config = ConfigDict(from_attributes=True)
+
+
+class OnboardingSubmit(BaseModel):
+    preferred_languages: List[str]
+    target_domains: List[str]
+    gsoc_goal: str
+    weekly_hours: int = 10
+    experience_level: str = "Intermediate"
+    github_username: Optional[str] = None
+    interests: Optional[str] = None
 
 class TokenOut(BaseModel):
     access_token: str

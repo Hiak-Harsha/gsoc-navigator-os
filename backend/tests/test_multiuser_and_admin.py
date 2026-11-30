@@ -91,3 +91,50 @@ def test_sole_admin_access_control():
     target_id = users[0]["id"]
     sync_res = client.post(f"/api/admin/sync-user/{target_id}", headers=admin_headers)
     assert sync_res.status_code == 200
+
+
+def test_personalized_onboarding_and_org_isolation():
+    h_py = get_or_register_headers(client, email="py.user@example.com", name="Py User")
+    h_cpp = get_or_register_headers(client, email="cpp.user@example.com", name="Cpp User")
+
+    r_py = client.post(
+        "/api/profile/onboarding",
+        headers=h_py,
+        json={
+            "preferred_languages": ["Python"],
+            "target_domains": ["Mathematics & Scientific Computing"],
+            "gsoc_goal": "Get selected for Google Summer of Code 2027",
+            "weekly_hours": 15,
+            "experience_level": "Intermediate",
+        },
+    )
+    assert r_py.status_code == 200
+    assert r_py.json()["onboarding_completed"] is True
+
+    r_cpp = client.post(
+        "/api/profile/onboarding",
+        headers=h_cpp,
+        json={
+            "preferred_languages": ["C++"],
+            "target_domains": ["Systems, Compilers & Tooling"],
+            "gsoc_goal": "Make my first merged open-source PRs",
+            "weekly_hours": 10,
+            "experience_level": "Beginner",
+        },
+    )
+    assert r_cpp.status_code == 200
+
+    orgs_py = client.get("/api/organizations", headers=h_py).json()
+    orgs_cpp = client.get("/api/organizations", headers=h_cpp).json()
+    assert orgs_py[0]["slug"] != orgs_cpp[0]["slug"]
+
+    # Toggling shortlist for py.user must NOT affect cpp.user
+    target_org_id = orgs_py[-1]["id"]
+    before_cpp = next(o["is_shortlisted"] for o in orgs_cpp if o["id"] == target_org_id)
+    client.post(f"/api/organizations/{target_org_id}/shortlist", headers=h_py)
+    after_cpp = next(
+        o["is_shortlisted"]
+        for o in client.get("/api/organizations", headers=h_cpp).json()
+        if o["id"] == target_org_id
+    )
+    assert before_cpp == after_cpp

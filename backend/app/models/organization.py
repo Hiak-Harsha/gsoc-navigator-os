@@ -47,6 +47,21 @@ class Organization(Base):
     repositories = relationship("Repository", back_populates="organization", cascade="all, delete-orphan")
     proposals = relationship("Proposal", back_populates="organization")
 
+
+class UserOrganizationPreference(Base):
+    __tablename__ = "user_org_preferences"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    organization_id = Column(Integer, ForeignKey("organizations.id"), nullable=False, index=True)
+    fit_score = Column(Float, default=0.0)
+    confidence_level = Column(String(50), default="Medium")
+    fit_reasons = Column(Text, default="[]")
+    skill_gaps = Column(Text, default="[]")
+    suggested_strategy = Column(Text, nullable=True)
+    is_shortlisted = Column(Boolean, default=False)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
+
 class Repository(Base):
     __tablename__ = "repositories"
 

@@ -148,6 +148,12 @@ def init_db():
                     "github_token": "VARCHAR(255)",
                     "last_login_at": "DATETIME",
                     "last_github_sync_at": "DATETIME",
+                    "onboarding_completed": "BOOLEAN NOT NULL DEFAULT 0",
+                    "preferred_languages": "TEXT DEFAULT '[]'",
+                    "target_domains": "TEXT DEFAULT '[]'",
+                    "gsoc_goal": "VARCHAR(255) DEFAULT 'GSoC 2027 Contributor'",
+                    "weekly_hours": "INTEGER DEFAULT 10",
+                    "experience_level": "VARCHAR(100) DEFAULT 'Intermediate'",
                 }
                 for col, col_type in new_u_cols.items():
                     if col not in existing_u_cols:
