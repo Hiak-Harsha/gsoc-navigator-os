@@ -98,7 +98,14 @@ class LLMService:
                 text = await self._call_gemini(prompt, system_prompt)
                 return text, "gemini"
             except Exception as e:
-                print(f"[LLMService] Gemini error: {e}. Falling back to heuristic engine.")
+                print(f"[LLMService] Gemini error: {e}. Checking OpenAI / heuristic fallback.")
+
+        if self.openai_key and self.provider in ["auto", "openai"]:
+            try:
+                text = await self._call_openai(prompt, system_prompt)
+                return text, "openai"
+            except Exception as e:
+                print(f"[LLMService] OpenAI error: {e}. Falling back to heuristic engine.")
 
         return self._deterministic_fallback(prompt, system_prompt), "heuristic"
 
@@ -157,6 +164,23 @@ class LLMService:
                     continue
 
         raise RuntimeError(f"All Gemini model candidates failed. Last error: {last_err}")
+
+    async def _call_openai(self, prompt: str, system_prompt: str) -> str:
+        messages: List[Dict[str, str]] = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        messages.append({"role": "user", "content": prompt})
+
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.post(
+                "https://api.openai.com/v1/chat/completions",
+                headers={"Authorization": f"Bearer {self.openai_key}"},
+                json={"model": "gpt-4o-mini", "messages": messages, "temperature": 0.25},
+            )
+            if resp.status_code != 200:
+                raise RuntimeError(f"OpenAI HTTP {resp.status_code}: {resp.text[:250]}")
+            data = resp.json()
+            return data["choices"][0]["message"]["content"].strip()
 
     def extract_json(self, raw_text: str) -> Optional[Dict[str, Any]]:
         """Safely parse JSON object even if wrapped in markdown fences."""

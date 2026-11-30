@@ -7,10 +7,13 @@ export interface User {
   graduation_year: number;
   academic_stage: string;
   github_username: string | null;
+  is_admin?: boolean;
   interests: string;
   current_level: string;
   overall_readiness_score: number;
   current_stage: number;
+  last_login_at?: string | null;
+  last_github_sync_at?: string | null;
   created_at: string;
   updated_at: string;
   skills: Skill[];

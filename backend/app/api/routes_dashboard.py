@@ -10,11 +10,9 @@ from app.models.organization import Organization
 from app.models.contribution import Contribution
 from app.models.proposal import Proposal
 from app.schemas.monitoring import TaskOut
+from app.auth import get_current_user
 from app.services.strategy_service import strategy_service
-from app.api.routes_profile import get_or_create_default_user
 from app.api.routes_orgs import seed_organizations_if_empty
-from app.api.routes_proposals import list_proposals
-from app.api.routes_contributions import list_contributions
 
 router = APIRouter(prefix="/dashboard", tags=["Execution Command Center"])
 
@@ -25,7 +23,7 @@ class AIChatRequest(BaseModel):
 
 
 def seed_default_tasks_if_empty(db: Session, user: User):
-    if db.query(Task).count() == 0:
+    if db.query(Task).filter(Task.user_id == user.id).count() == 0:
         tasks = [
             Task(
                 user_id=user.id,
@@ -63,12 +61,13 @@ def seed_default_tasks_if_empty(db: Session, user: User):
 
 
 @router.get("/overview")
-def get_dashboard_overview(db: Session = Depends(get_db)):
-    user = get_or_create_default_user(db)
+def get_dashboard_overview(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    user = current_user
     seed_organizations_if_empty(db, user)
     seed_default_tasks_if_empty(db, user)
-    list_proposals(db)
-    list_contributions(db)
 
     shortlisted_orgs = db.query(Organization).filter(Organization.is_shortlisted == True).count()
     total_contributions = db.query(Contribution).filter(Contribution.user_id == user.id).count()
@@ -106,52 +105,70 @@ def get_dashboard_overview(db: Session = Depends(get_db)):
 
 
 @router.get("/briefing")
-def get_daily_briefing(db: Session = Depends(get_db)):
-    user = get_or_create_default_user(db)
-    return strategy_service.generate_daily_briefing(db, user)
+def get_daily_briefing(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return strategy_service.generate_daily_briefing(db, current_user)
 
 
 @router.get("/weekly-review")
-def get_weekly_review(db: Session = Depends(get_db)):
-    user = get_or_create_default_user(db)
-    return strategy_service.generate_weekly_review(db, user)
+def get_weekly_review(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return strategy_service.generate_weekly_review(db, current_user)
 
 
 @router.get("/context-snapshot")
-def get_context_snapshot(db: Session = Depends(get_db)):
-    user = get_or_create_default_user(db)
-    return strategy_service.build_portfolio_snapshot(db, user)
+def get_context_snapshot(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return strategy_service.build_portfolio_snapshot(db, current_user)
 
 
 @router.get("/ai-suggestions")
-async def get_ai_suggestions(db: Session = Depends(get_db)):
-    user = get_or_create_default_user(db)
-    return await strategy_service.generate_ai_suggestions(db, user)
+async def get_ai_suggestions(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return await strategy_service.generate_ai_suggestions(db, current_user)
 
 
 @router.post("/ai-chat")
-async def post_ai_chat(payload: AIChatRequest, db: Session = Depends(get_db)):
-    user = get_or_create_default_user(db)
+async def post_ai_chat(
+    payload: AIChatRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     if not payload.question.strip():
         raise HTTPException(status_code=400, detail="Question cannot be empty")
-    return await strategy_service.ask_copilot(db, user, payload.question.strip(), payload.history)
+    return await strategy_service.ask_copilot(db, current_user, payload.question.strip(), payload.history)
 
 
 @router.get("/tasks", response_model=List[TaskOut])
-def list_tasks(db: Session = Depends(get_db)):
-    user = get_or_create_default_user(db)
-    seed_default_tasks_if_empty(db, user)
+def list_tasks(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    seed_default_tasks_if_empty(db, current_user)
     return (
         db.query(Task)
-        .filter(Task.user_id == user.id)
+        .filter(Task.user_id == current_user.id)
         .order_by(Task.created_at.desc())
         .all()
     )
 
 
 @router.post("/tasks/{task_id}/status")
-def update_task_status(task_id: int, status: str, db: Session = Depends(get_db)):
-    task = db.query(Task).filter(Task.id == task_id).first()
+def update_task_status(
+    task_id: int,
+    status: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    task = db.query(Task).filter(Task.id == task_id, Task.user_id == current_user.id).first()
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
     task.status = status

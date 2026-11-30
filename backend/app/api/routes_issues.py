@@ -8,7 +8,8 @@ from app.models.organization import Repository
 from app.schemas.issue import IssueOut
 from app.services.github_service import github_service
 from app.services.issue_analyzer import issue_analyzer
-from app.api.routes_profile import get_or_create_default_user
+from app.auth import get_current_user
+from app.models.user import User
 
 router = APIRouter(prefix="/issues", tags=["Issues & Bug Discovery"])
 
@@ -17,14 +18,14 @@ def list_issues(
     category: Optional[str] = None,
     severity: Optional[str] = None,
     difficulty: Optional[str] = None,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    user = get_or_create_default_user(db)
     # Ensure all registered repositories have issues seeded
     repos = db.query(Repository).all()
     for repo in repos:
         if db.query(Issue).filter(Issue.repository_id == repo.id).count() == 0:
-            sync_repo_issues_internal(repo.id, db, user)
+            sync_repo_issues_internal(repo.id, db, current_user)
 
     query = db.query(Issue)
     if category:
@@ -74,8 +75,12 @@ def sync_repo_issues_internal(repo_id: int, db: Session, user):
     db.commit()
 
 @router.post("/sync/{repo_id}")
-async def sync_repo_issues(repo_id: int, db: Session = Depends(get_db)):
-    user = get_or_create_default_user(db)
+async def sync_repo_issues(
+    repo_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    user = current_user
     repo = db.query(Repository).filter(Repository.id == repo_id).first()
     if not repo:
         raise HTTPException(status_code=404, detail="Repository not found")

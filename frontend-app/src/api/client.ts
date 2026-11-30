@@ -1,16 +1,39 @@
 const API_BASE = '/api';
+const TOKEN_KEY = 'gn_auth_token';
+
+export function getAuthToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setAuthToken(token: string | null): void {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+  }
+}
 
 export async function apiFetch<T>(endpoint: string, options?: RequestInit): Promise<T> {
   const url = `${API_BASE}${endpoint}`;
+  const token = getAuthToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...((options?.headers as Record<string, string>) || {}),
+  };
+  if (token && !headers['Authorization']) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
   const response = await fetch(url, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options?.headers || {})
-    },
-    ...options
+    ...options,
+    headers,
   });
 
   if (!response.ok) {
+    if (response.status === 401 && !endpoint.startsWith('/auth/login') && !endpoint.startsWith('/auth/register')) {
+      setAuthToken(null);
+      window.dispatchEvent(new CustomEvent('gn:unauthorized'));
+    }
     let errorDetail = response.statusText;
     try {
       const errorJson = await response.json();
@@ -23,6 +46,27 @@ export async function apiFetch<T>(endpoint: string, options?: RequestInit): Prom
 }
 
 export const api = {
+  // Authentication
+  register: (data: {
+    name: string;
+    email: string;
+    password: string;
+    github_username?: string;
+    university?: string;
+    graduation_year?: number;
+  }) => apiFetch<any>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
+  login: (data: { email: string; password: string }) =>
+    apiFetch<any>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+  getMe: () => apiFetch<any>('/auth/me'),
+
+  // Admin Diagnostics
+  getAdminOverview: () => apiFetch<any>('/admin/overview'),
+  adminSyncUser: (userId: number) => apiFetch<any>(`/admin/sync-user/${userId}`, { method: 'POST' }),
+  adminTestAi: () => apiFetch<any>('/admin/test-ai', { method: 'POST' }),
+  adminBackupDb: () => apiFetch<any>('/admin/backup-db', { method: 'POST' }),
+  adminRollbackDb: (filename: string) =>
+    apiFetch<any>(`/admin/rollback-db?filename=${encodeURIComponent(filename)}`, { method: 'POST' }),
+
   // Dashboard & Command Center
   getOverview: () => apiFetch<any>('/dashboard/overview'),
   getBriefing: () => apiFetch<any>('/dashboard/briefing'),
@@ -77,6 +121,7 @@ export const api = {
 
   // Contributions & PR Intelligence
   getContributions: () => apiFetch<any[]>('/contributions'),
+  syncGitHubPRs: () => apiFetch<any>('/contributions/sync-github', { method: 'POST' }),
   getPRLiveStatus: () => apiFetch<any[]>('/contributions/live-status'),
   syncPRLiveStatus: () => apiFetch<any>('/contributions/sync-live-status', { method: 'POST' }),
   auditPR: (data: { pr_number: number; repository_id: number; diff_or_code: string }) =>

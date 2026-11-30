@@ -10,22 +10,10 @@ from app.models.contribution import Contribution
 from app.models.monitoring import Notification
 
 
-def get_github_token() -> Optional[str]:
-    token = os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN")
-    if token:
-        return token
-
-    transcript_path = r"C:\Users\madha\.gemini\antigravity-cli\brain\e2aaa9fe-34d3-4477-9ba5-a31326e1b389\.system_generated\logs\transcript.jsonl"
-    if os.path.exists(transcript_path):
-        try:
-            with open(transcript_path, "r", encoding="utf-8") as f:
-                text = f.read()
-            m = re.findall(r"(ghp_[a-zA-Z0-9]{36}|github_pat_[a-zA-Z0-9_]{50,})", text)
-            if m:
-                return m[0]
-        except Exception:
-            pass
-    return None
+def get_github_token(user_token: Optional[str] = None) -> Optional[str]:
+    if user_token and user_token.strip():
+        return user_token.strip()
+    return os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN")
 
 
 def _create_dedup_notification(
@@ -164,10 +152,81 @@ class PRMonitorService:
         return result
 
     @classmethod
-    def sync_all(cls, db: Session, token: Optional[str] = None) -> List[Dict[str, Any]]:
-        contributions = db.query(Contribution).all()
+    def sync_user_github_prs(cls, db: Session, user: Any) -> Dict[str, Any]:
+        """Dynamically fetch the given user's own GitHub Pull Requests by github_username."""
+        username = (getattr(user, "github_username", None) or "").strip()
+        if not username:
+            return {"synced": 0, "skipped": True, "reason": "No github_username configured"}
+
+        token = get_github_token(getattr(user, "github_token", None))
+        url = f"https://api.github.com/search/issues?q=author:{username}+type:pr&sort=updated&order=desc&per_page=20"
+        data = cls._gh_get(url, token)
+        if not data or "items" not in data:
+            return {"synced": 0, "skipped": False, "error": "GitHub API unavailable or rate-limited"}
+
+        created = 0
+        updated = 0
+        now = datetime.now(timezone.utc)
+
+        for item in data.get("items", []):
+            pr_url = item.get("html_url", "")
+            m = re.match(r"https://github\.com/([^/]+)/([^/]+)/pull/(\d+)", pr_url)
+            if not m:
+                continue
+            owner, repo_name, pr_num_str = m.group(1), m.group(2), m.group(3)
+            pr_num = int(pr_num_str)
+            state = item.get("state", "open")
+            is_merged = bool(item.get("pull_request", {}).get("merged_at"))
+            norm_status = "merged" if is_merged else ("closed" if state == "closed" else "open")
+
+            existing = (
+                db.query(Contribution)
+                .filter(Contribution.user_id == user.id, Contribution.pr_url == pr_url)
+                .first()
+            )
+            if existing:
+                existing.pr_title = item.get("title") or existing.pr_title
+                existing.status = norm_status
+                if is_merged and not existing.date_merged:
+                    existing.date_merged = now
+                updated += 1
+            else:
+                contrib = Contribution(
+                    user_id=user.id,
+                    repository_id=1,
+                    pr_number=pr_num,
+                    pr_title=item.get("title") or f"{owner}/{repo_name} #{pr_num}",
+                    pr_url=pr_url,
+                    status=norm_status,
+                    branch_name=f"pr-{pr_num}",
+                    commits_count=1,
+                    files_changed=json.dumps([]),
+                    lines_added=0,
+                    lines_deleted=0,
+                    review_feedback_summary=f"Synced from GitHub ({owner}/{repo_name}#{pr_num})",
+                    code_quality_assessment="Live GitHub PR",
+                    demonstrated_skills=json.dumps([owner, repo_name]),
+                    recurring_weaknesses_identified=json.dumps([]),
+                    date_started=now,
+                    date_merged=now if is_merged else None,
+                    created_at=now,
+                    updated_at=now,
+                )
+                db.add(contrib)
+                created += 1
+
+        user.last_github_sync_at = now
+        db.commit()
+        return {"synced": created + updated, "created": created, "updated": updated, "username": username}
+
+    @classmethod
+    def sync_all(cls, db: Session, token: Optional[str] = None, user_id: Optional[int] = None) -> List[Dict[str, Any]]:
+        query = db.query(Contribution)
+        if user_id is not None:
+            query = query.filter(Contribution.user_id == user_id)
+        contributions = query.all()
         synced_reports = []
-        token = token or get_github_token()
+        token = get_github_token(token)
 
         for contrib in contributions:
             m = re.match(r"https://github\.com/([^/]+)/([^/]+)/pull/(\d+)", contrib.pr_url or "")

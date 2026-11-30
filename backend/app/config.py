@@ -9,6 +9,11 @@ class Settings(BaseSettings):
     DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./gsoc_navigator.db")
     SECRET_KEY: str = os.getenv("SECRET_KEY", "gsoc-navigator-super-secret-key-change-in-prod-2027")
     
+    # Admin & Multi-User Auth
+    ADMIN_EMAIL: str = os.getenv("ADMIN_EMAIL", "harshasrivardhan.lalam@gmail.com")
+    ADMIN_GITHUB_USERNAME: str = os.getenv("ADMIN_GITHUB_USERNAME", "Hiak-Harsha")
+    ACCESS_TOKEN_EXPIRE_HOURS: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_HOURS", "168"))  # 7 days
+
     # GitHub Integration
     GITHUB_TOKEN: Optional[str] = os.getenv("GITHUB_TOKEN", None)
     GITHUB_CLIENT_ID: Optional[str] = os.getenv("GITHUB_CLIENT_ID", None)

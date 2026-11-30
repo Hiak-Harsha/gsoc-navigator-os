@@ -1,8 +1,10 @@
 import React from 'react';
 import {
+  LogOut,
   Moon,
   PanelLeftClose,
   Settings,
+  ShieldCheck,
   Sun,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -27,6 +29,8 @@ export interface SidebarProps {
   userName?: string;
   userMeta?: string;
   readinessScore?: number;
+  isAdmin?: boolean;
+  onLogout?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -38,9 +42,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   theme,
   onToggleTheme,
   onCollapse,
-  userName = 'Madhava',
-  userMeta = "GITAM · B.Tech CSE '28",
-  readinessScore = 18.5,
+  userName = 'Contributor',
+  userMeta = 'GSoC 2027',
+  readinessScore = 15.0,
+  isAdmin = false,
+  onLogout,
 }) => {
   return (
     <aside className="flex w-full shrink-0 flex-col border-b bg-[var(--surface-glass)] backdrop-blur-xl lg:sticky lg:top-0 lg:h-screen lg:w-[256px] lg:border-r lg:border-b-0 z-20 select-none">
@@ -155,6 +161,36 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <span>Settings</span>
           </button>
         </div>
+
+        {(isAdmin || onLogout) && (
+          <div className={cn('grid gap-1.5', isAdmin && onLogout ? 'grid-cols-2' : 'grid-cols-1')}>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => onSelectView('admin')}
+                className={cn(
+                  'flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg border px-2 text-[12px] font-medium cursor-pointer transition-colors',
+                  currentView === 'admin'
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-bright)]'
+                    : 'bg-[var(--surface)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink)]'
+                )}
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>Admin</span>
+              </button>
+            )}
+            {onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                className="flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg border bg-[var(--surface)] px-2 text-[12px] font-medium text-[var(--ink-secondary)] hover:border-red-500/40 hover:text-red-500 cursor-pointer transition-colors"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Sign Out</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </aside>
   );

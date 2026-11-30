@@ -7,7 +7,8 @@ from app.models.organization import Organization, Repository
 from app.schemas.organization import OrganizationOut, OrgComparisonRequest
 from app.services.org_matcher import org_matcher
 from app.services.portfolio_seed import ensure_cern_org_seeded
-from app.api.routes_profile import get_or_create_default_user
+from app.auth import get_current_user
+from app.models.user import User
 
 router = APIRouter(prefix="/organizations", tags=["Organizations"])
 
@@ -50,9 +51,11 @@ def seed_organizations_if_empty(db: Session, user):
     ensure_cern_org_seeded(db)
 
 @router.get("", response_model=List[OrganizationOut])
-def list_organizations(db: Session = Depends(get_db)):
-    user = get_or_create_default_user(db)
-    seed_organizations_if_empty(db, user)
+def list_organizations(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    seed_organizations_if_empty(db, current_user)
     return db.query(Organization).order_by(Organization.fit_score.desc()).all()
 
 @router.post("/{org_id}/shortlist")

@@ -2,19 +2,23 @@ import asyncio
 import os
 import httpx
 from datetime import datetime, timezone
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
 
 from app.config import settings
 from app.database import init_db, SessionLocal
 from app.models.monitoring import MonitoredSource
+from app.models.user import User
 from app.services.monitoring_service import monitoring_service
 from app.services.llm_service import llm_service
 from app.services.pr_monitor import pr_monitor
 
 # Routers
-from app.api.routes_profile import router as profile_router, get_or_create_default_user
+from app.api.routes_auth import router as auth_router
+from app.api.routes_admin import router as admin_router, record_system_event
+from app.api.routes_profile import router as profile_router
 from app.api.routes_gsoc import router as gsoc_router
 from app.api.routes_orgs import router as orgs_router
 from app.api.routes_repos import router as repos_router
@@ -33,16 +37,18 @@ async def background_monitoring_worker():
         try:
             db = SessionLocal()
             try:
-                user = get_or_create_default_user(db)
                 monitoring_service.seed_default_sources(db)
                 sources = db.query(MonitoredSource).all()
-                for s in sources:
-                    await monitoring_service.check_source(s, db, user=user)
-                pr_monitor.sync_all(db)
+                users = db.query(User).all()
+                for user in users:
+                    for s in sources:
+                        await monitoring_service.check_source(s, db, user=user)
+                    pr_monitor.sync_all(db, token=user.github_token, user_id=user.id)
             finally:
                 db.close()
         except Exception as e:
             print(f"[Worker Error] Monitoring loop encountered error: {e}")
+            record_system_event("ERROR", "background_worker", str(e))
         
         # Sleep for configured interval
         await asyncio.sleep(settings.MONITORING_INTERVAL_SECONDS)
@@ -102,7 +108,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    record_system_event("ERROR", f"http:{request.url.path}", repr(exc))
+    return JSONResponse(status_code=500, content={"detail": "Internal server error. Event logged for admin diagnostics."})
+
 # Register API Routers
+app.include_router(auth_router, prefix="/api")
+app.include_router(admin_router, prefix="/api")
 app.include_router(dashboard_router, prefix="/api")
 app.include_router(profile_router, prefix="/api")
 app.include_router(gsoc_router, prefix="/api")

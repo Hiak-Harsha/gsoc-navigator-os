@@ -32,20 +32,40 @@ class SkillOut(SkillBase):
 class UserBase(BaseModel):
     name: str
     email: str
-    education: str = "B.Tech Computer Science and Engineering"
-    university: str = "GITAM University, Visakhapatnam"
-    graduation_year: int = 2028
-    academic_stage: str = "Third year"
+    education: str = "B.Tech / Undergraduate"
+    university: str = ""
+    graduation_year: int = 2027
+    academic_stage: str = "Undergraduate"
     github_username: Optional[str] = None
-    interests: str = "Software engineering, AI/ML, open-source development, systems"
+    interests: str = "Open-source software engineering"
     current_level: str = "Developing practical engineering and open-source skills"
 
 class UserCreate(UserBase):
     pass
 
+class UserRegister(BaseModel):
+    name: str
+    email: str
+    password: str
+    github_username: Optional[str] = None
+    university: str = ""
+    education: str = "B.Tech / Undergraduate"
+    graduation_year: int = 2027
+    academic_stage: str = "Undergraduate"
+    interests: str = "Open-source software engineering"
+
+class UserLogin(BaseModel):
+    email: str
+    password: str
+
 class UserUpdate(BaseModel):
     name: Optional[str] = None
+    education: Optional[str] = None
+    university: Optional[str] = None
+    graduation_year: Optional[int] = None
+    academic_stage: Optional[str] = None
     github_username: Optional[str] = None
+    github_token: Optional[str] = None
     interests: Optional[str] = None
     current_level: Optional[str] = None
     overall_readiness_score: Optional[float] = None
@@ -53,9 +73,17 @@ class UserUpdate(BaseModel):
 
 class UserOut(UserBase):
     id: int
+    is_admin: bool = False
     overall_readiness_score: float
     current_stage: int
+    last_login_at: Optional[datetime] = None
+    last_github_sync_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
     skills: List[SkillOut] = []
     model_config = ConfigDict(from_attributes=True)
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserOut

@@ -1,18 +1,16 @@
 from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
-from app.database import get_db
+from app.auth import get_current_user
+from app.models.user import User
 from app.services.gsoc_intelligence import gsoc_intelligence
-from app.api.routes_profile import get_or_create_default_user
 
 router = APIRouter(prefix="/gsoc", tags=["GSoC Intelligence"])
 
 @router.get("/eligibility")
-def get_eligibility(db: Session = Depends(get_db)):
-    user = get_or_create_default_user(db)
+def get_eligibility(current_user: User = Depends(get_current_user)):
     profile_data = {
-        "graduation_year": user.graduation_year,
-        "university": user.university,
-        "academic_stage": user.academic_stage
+        "graduation_year": current_user.graduation_year,
+        "university": current_user.university,
+        "academic_stage": current_user.academic_stage
     }
     return gsoc_intelligence.verify_eligibility(profile_data)
 

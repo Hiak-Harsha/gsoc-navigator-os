@@ -27,6 +27,7 @@ wheels/
 # SQLite Database & Environment secrets
 *.db
 *.sqlite3
+backend/backups/
 .env
 .env.local
 

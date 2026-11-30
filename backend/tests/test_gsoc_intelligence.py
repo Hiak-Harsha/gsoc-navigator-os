@@ -4,8 +4,8 @@ from app.main import app
 
 client = TestClient(app)
 
-def test_gsoc_eligibility_assessment():
-    resp = client.get("/api/gsoc/eligibility")
+def test_gsoc_eligibility_assessment(auth_headers):
+    resp = client.get("/api/gsoc/eligibility", headers=auth_headers)
     assert resp.status_code == 200
     data = resp.json()
     assert data["is_eligible"] is True
@@ -23,9 +23,9 @@ def test_gsoc_timeline_verified_vs_estimated():
         assert milestone["is_confirmed"] is False # Must be flagged as Planning Estimate
         assert "Historical Planning Estimate" in milestone["status_note"]
 
-def test_organizations_discovery_and_fit_scoring():
+def test_organizations_discovery_and_fit_scoring(auth_headers):
     """Test B: Organization discovery and fit scoring."""
-    resp = client.get("/api/organizations")
+    resp = client.get("/api/organizations", headers=auth_headers)
     assert resp.status_code == 200
     orgs = resp.json()
     assert len(orgs) >= 3

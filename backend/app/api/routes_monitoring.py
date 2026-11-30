@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
+from app.auth import get_current_user
 from app.database import get_db
 from app.models.monitoring import MonitoredSource, Notification, SourceVersion
+from app.models.user import User
 from app.schemas.monitoring import MonitoredSourceOut, NotificationOut, SourceVersionOut
 from app.services.monitoring_service import monitoring_service
-from app.api.routes_profile import get_or_create_default_user
 
 router = APIRouter(prefix="/monitoring", tags=["Monitoring & Notifications"])
 
@@ -15,13 +16,15 @@ def list_sources(db: Session = Depends(get_db)):
     return db.query(MonitoredSource).all()
 
 @router.post("/check")
-async def trigger_check(db: Session = Depends(get_db)):
-    user = get_or_create_default_user(db)
+async def trigger_check(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     monitoring_service.seed_default_sources(db)
     sources = db.query(MonitoredSource).all()
     notifications_created = 0
     for s in sources:
-        notif = await monitoring_service.check_source(s, db, user)
+        notif = await monitoring_service.check_source(s, db, current_user)
         if notif:
             notifications_created += 1
     return {
@@ -31,16 +34,27 @@ async def trigger_check(db: Session = Depends(get_db)):
     }
 
 @router.get("/notifications", response_model=List[NotificationOut])
-def list_notifications(unread_only: bool = False, db: Session = Depends(get_db)):
-    user = get_or_create_default_user(db)
-    query = db.query(Notification).filter(Notification.user_id == user.id)
+def list_notifications(
+    unread_only: bool = False,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    query = db.query(Notification).filter(Notification.user_id == current_user.id)
     if unread_only:
         query = query.filter(Notification.is_read == False)
     return query.order_by(Notification.created_at.desc()).all()
 
 @router.put("/notifications/{notification_id}/read")
-def mark_read(notification_id: int, db: Session = Depends(get_db)):
-    notif = db.query(Notification).filter(Notification.id == notification_id).first()
+def mark_read(
+    notification_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    notif = (
+        db.query(Notification)
+        .filter(Notification.id == notification_id, Notification.user_id == current_user.id)
+        .first()
+    )
     if not notif:
         raise HTTPException(status_code=404, detail="Notification not found")
     notif.is_read = True

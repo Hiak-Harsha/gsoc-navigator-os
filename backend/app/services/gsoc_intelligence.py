@@ -41,16 +41,16 @@ class GSoCProgramIntelligence:
         is_eligible = True
         warnings = []
 
-        grad_year = user_profile.get("graduation_year", 2028)
-        if grad_year >= 2027:
-            reasons.append("Academic standing verified (Graduation year 2028: eligible as student/newcomer).")
+        grad_year = user_profile.get("graduation_year", 2027)
+        if grad_year and grad_year >= 2027:
+            reasons.append(f"Academic standing verified (Graduation year {grad_year}: eligible as student/newcomer).")
         else:
             warnings.append("Contributor eligibility criteria allows non-students who are new to open source.")
 
         # University check
-        university = user_profile.get("university", "")
-        if "GITAM" in university:
-            reasons.append(f"Enrolled at recognized institution: {university}.")
+        university = (user_profile.get("university") or "").strip()
+        if university:
+            reasons.append(f"Enrolled at institution: {university}.")
 
         # Age requirement verification
         reasons.append("Must be at least 18 years old upon registration (Self-attestation required).")

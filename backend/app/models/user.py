@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Float
+from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Float, Boolean
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 from app.database import Base
@@ -12,18 +12,23 @@ class User(Base):
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(255), nullable=False)
     email = Column(String(255), unique=True, index=True, nullable=False)
-    education = Column(String(255), default="B.Tech Computer Science and Engineering")
-    university = Column(String(255), default="GITAM University, Visakhapatnam")
-    graduation_year = Column(Integer, default=2028)
-    academic_stage = Column(String(100), default="Third year")
+    password_hash = Column(String(255), nullable=True)
+    is_admin = Column(Boolean, default=False, nullable=False)
+    education = Column(String(255), default="B.Tech / Undergraduate")
+    university = Column(String(255), default="")
+    graduation_year = Column(Integer, default=2027)
+    academic_stage = Column(String(100), default="Undergraduate")
     github_username = Column(String(100), nullable=True, index=True)
-    interests = Column(Text, default="Software engineering, AI/ML, open-source development, systems")
+    github_token = Column(String(255), nullable=True)
+    interests = Column(Text, default="Open-source software engineering")
     current_level = Column(String(100), default="Developing practical engineering and open-source skills")
     
     # Progress and readiness scores
-    overall_readiness_score = Column(Float, default=18.5)
+    overall_readiness_score = Column(Float, default=15.0)
     current_stage = Column(Integer, default=1)
     
+    last_login_at = Column(DateTime, nullable=True)
+    last_github_sync_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=utc_now)
     updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
 

@@ -3,11 +3,13 @@ import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { CommandPalette } from './components/CommandPalette';
 import { CopilotSheet } from './components/CopilotSheet';
-import { api } from './api/client';
+import { api, getAuthToken, setAuthToken } from './api/client';
 import { probeBrowserOllama } from './api/ollamaBridge';
 import { cn } from './lib/utils';
 
 // Views
+import { AuthView } from './views/AuthView';
+import { AdminView } from './views/AdminView';
 import { OverviewView } from './views/OverviewView';
 import { GSoCIntelligenceView } from './views/GSoCIntelligenceView';
 import { OrganizationsView } from './views/OrganizationsView';
@@ -33,8 +35,11 @@ export function App() {
   const [cmdOpen, setCmdOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
 
-  const [readinessScore, setReadinessScore] = useState(18.5);
+  const [readinessScore, setReadinessScore] = useState(15.0);
   const [userProfile, setUserProfile] = useState<any>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => Boolean(getAuthToken()));
+  const [authChecking, setAuthChecking] = useState<boolean>(() => Boolean(getAuthToken()));
+  const autoSyncedRef = useRef(false);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [contributions, setContributions] = useState<any[]>([]);
   const [organizations, setOrganizations] = useState<any[]>([]);
@@ -92,6 +97,7 @@ export function App() {
   }, []);
 
   const refreshCoreState = useCallback(async () => {
+    if (!getAuthToken()) return;
     try {
       const [profile, notifs, contribs, orgs, issueList, aiStatus, browserOllama] = await Promise.all([
         api.getProfile(),
@@ -108,6 +114,14 @@ export function App() {
         if (profile.overall_readiness_score !== undefined) {
           setReadinessScore(profile.overall_readiness_score);
         }
+        if (profile.github_username && !profile.last_github_sync_at && !autoSyncedRef.current) {
+          autoSyncedRef.current = true;
+          api.syncGitHubPRs().then((res) => {
+            if (res?.synced > 0) {
+              api.getContributions().then(setContributions).catch(() => {});
+            }
+          }).catch(() => {});
+        }
       }
       setUnreadNotifications(notifs.length);
       fireDesktopAlertIfNew(notifs);
@@ -121,13 +135,45 @@ export function App() {
   }, [fireDesktopAlertIfNew]);
 
   useEffect(() => {
-    refreshCoreState();
-  }, [currentView, refreshCoreState]);
+    const token = getAuthToken();
+    if (!token) {
+      setIsAuthenticated(false);
+      setAuthChecking(false);
+      return;
+    }
+    api
+      .getMe()
+      .then((user) => {
+        setUserProfile(user);
+        setIsAuthenticated(true);
+      })
+      .catch(() => {
+        setAuthToken(null);
+        setIsAuthenticated(false);
+      })
+      .finally(() => setAuthChecking(false));
+  }, []);
 
   useEffect(() => {
+    const onUnauthorized = () => {
+      setUserProfile(null);
+      setIsAuthenticated(false);
+    };
+    window.addEventListener('gn:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('gn:unauthorized', onUnauthorized);
+  }, []);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      refreshCoreState();
+    }
+  }, [currentView, isAuthenticated, refreshCoreState]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
     const timer = window.setInterval(refreshCoreState, 60000);
     return () => window.clearInterval(timer);
-  }, [refreshCoreState]);
+  }, [isAuthenticated, refreshCoreState]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -207,10 +253,43 @@ export function App() {
         return 'Notifications';
       case 'settings':
         return 'Settings';
+      case 'settings':
+        return 'Settings';
+      case 'admin':
+        return 'Admin Diagnostics';
       default:
         return 'GSoC Navigator OS';
     }
   };
+
+  const handleLogout = () => {
+    setAuthToken(null);
+    setUserProfile(null);
+    setContributions([]);
+    autoSyncedRef.current = false;
+    setCurrentView('overview');
+    setIsAuthenticated(false);
+  };
+
+  if (authChecking) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[var(--canvas)] text-sm text-[var(--ink-muted)]">
+        Restoring your workspace...
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <AuthView
+        onAuthenticated={(user) => {
+          setUserProfile(user);
+          setIsAuthenticated(true);
+          setCurrentView('overview');
+        }}
+      />
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--canvas)] text-[var(--ink)] lg:flex-row">
@@ -224,13 +303,15 @@ export function App() {
           theme={theme}
           onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
           onCollapse={() => setSidebarOpen(false)}
-          userName={userProfile?.name || 'Madhava'}
+          userName={userProfile?.name || 'Contributor'}
           userMeta={
             userProfile
-              ? `${userProfile.university || 'GITAM'} · '${String(userProfile.graduation_year || 2028).slice(-2)}`
-              : "GITAM · B.Tech CSE '28"
+              ? `${userProfile.university || 'GSoC 2027'} · '${String(userProfile.graduation_year || 2027).slice(-2)}`
+              : 'GSoC 2027'
           }
           readinessScore={readinessScore}
+          isAdmin={Boolean(userProfile?.is_admin)}
+          onLogout={handleLogout}
         />
       )}
 
@@ -283,6 +364,7 @@ export function App() {
           {currentView === 'timeline' && <TimelineView />}
           {currentView === 'notifications' && <NotificationsView showToast={showToast} />}
           {currentView === 'settings' && <SettingsView showToast={showToast} />}
+          {currentView === 'admin' && userProfile?.is_admin && <AdminView showToast={showToast} />}
         </main>
       </div>
 

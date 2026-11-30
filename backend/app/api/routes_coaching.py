@@ -1,23 +1,27 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from app.auth import get_current_user
 from app.database import get_db
 from app.models.issue import Issue, CoachingSession
+from app.models.user import User
 from app.schemas.issue import CoachingSessionCreate, CoachingStepUpdate, CoachingSessionOut
 from app.services.coaching_agent import coaching_agent
-from app.api.routes_profile import get_or_create_default_user
 
 router = APIRouter(prefix="/coaching", tags=["Personal Contribution Coach"])
 
 @router.post("/start", response_model=CoachingSessionOut)
-def start_coaching(payload: CoachingSessionCreate, db: Session = Depends(get_db)):
-    user = get_or_create_default_user(db)
+def start_coaching(
+    payload: CoachingSessionCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     issue = db.query(Issue).filter(Issue.id == payload.issue_id).first()
     if not issue:
         raise HTTPException(status_code=404, detail="Issue not found")
 
     session = CoachingSession(
         issue_id=issue.id,
-        user_id=user.id,
+        user_id=current_user.id,
         mode=payload.mode
     )
     coaching_agent.initialize_session(session, issue)
@@ -27,8 +31,16 @@ def start_coaching(payload: CoachingSessionCreate, db: Session = Depends(get_db)
     return session
 
 @router.get("/{session_id}")
-def get_coaching_session(session_id: int, db: Session = Depends(get_db)):
-    session = db.query(CoachingSession).filter(CoachingSession.id == session_id).first()
+def get_coaching_session(
+    session_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    session = (
+        db.query(CoachingSession)
+        .filter(CoachingSession.id == session_id, CoachingSession.user_id == current_user.id)
+        .first()
+    )
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
     issue = session.issue
@@ -40,8 +52,17 @@ def get_coaching_session(session_id: int, db: Session = Depends(get_db)):
     }
 
 @router.post("/{session_id}/step", response_model=CoachingSessionOut)
-def update_coaching_step(session_id: int, payload: CoachingStepUpdate, db: Session = Depends(get_db)):
-    session = db.query(CoachingSession).filter(CoachingSession.id == session_id).first()
+def update_coaching_step(
+    session_id: int,
+    payload: CoachingStepUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    session = (
+        db.query(CoachingSession)
+        .filter(CoachingSession.id == session_id, CoachingSession.user_id == current_user.id)
+        .first()
+    )
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
 

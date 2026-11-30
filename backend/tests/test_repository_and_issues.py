@@ -4,9 +4,9 @@ from app.main import app
 
 client = TestClient(app)
 
-def test_repository_exploration():
+def test_repository_exploration(auth_headers):
     """Test C: Repository intelligence and file hierarchy exploration."""
-    orgs = client.get("/api/organizations").json()
+    orgs = client.get("/api/organizations", headers=auth_headers).json()
     repo_id = orgs[0]["repositories"][0]["id"]
     
     resp = client.get(f"/api/repositories/{repo_id}")
@@ -21,9 +21,9 @@ def test_repository_exploration():
     assert "tree" in tree_data
     assert len(tree_data["tree"]) > 0
 
-def test_issue_discovery_and_dual_classification():
+def test_issue_discovery_and_dual_classification(auth_headers):
     """Test D: Issue recommendation with Severity (S0-S4) and Difficulty (L1-L5)."""
-    resp = client.get("/api/issues")
+    resp = client.get("/api/issues", headers=auth_headers)
     assert resp.status_code == 200
     issues = resp.json()
     assert len(issues) >= 2
