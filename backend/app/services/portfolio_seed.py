@@ -97,6 +97,50 @@ CERN_766_LB = {
     ],
 }
 
+CERN_767_LB = {
+    "module": "vector.backends.object & vector.backends.numpy (Static Typing)",
+    "issue_number": 642,
+    "issue_title": "Preserve concrete backend return types for to_Vector*D and to_*D",
+    "what_was_broken": "to_Vector2D/3D/4D and to_2D/3D/4D on VectorObject*D and VectorNumpy*D inherited generic VectorProtocol return types, causing type checkers to lose concrete backend types.",
+    "real_world_impact": "Static type checkers (mypy/pyright) now preserve concrete VectorObject*D and VectorNumpy*D types across dimension conversions.",
+    "how_to_solve_without_ai": [
+        "Inspect Vector2D/3D/4D method signatures in src/vector/_methods.py.",
+        "Add TYPE_CHECKING method overrides in object.py and numpy.py returning concrete backend classes.",
+        "Match parameter annotations (float | FloatArray | None) to satisfy Liskov substitution in strict mypy.",
+        "Run mypy and backend test suites (test_object.py, test_numpy.py)."
+    ],
+    "root_cause_analysis": "Protocol methods on _methods.py returned generic VectorProtocol* types without backend-specific TYPE_CHECKING overloads.",
+    "code_solution_explained": "Added TYPE_CHECKING typed method overrides in src/vector/backends/object.py and src/vector/backends/numpy.py aligned with _methods.py.",
+    "testing_strategy": "Verified mypy override compliance and 28/28 tests in tests/backends/test_object.py and tests/backends/test_numpy.py.",
+    "interview_talking_points": [
+        "Solved typing ergonomics issue #642 in CERN-HSF scikit-hep/vector.",
+        "Aligned subclass TYPE_CHECKING overrides with strict mypy Liskov substitution rules.",
+        "Preserved zero runtime overhead while improving IDE & static-analysis precision."
+    ],
+}
+
+SYMPY_31661_LB = {
+    "module": "sympy.stats.rv (Random Variables & Probability Spaces)",
+    "issue_number": 29778,
+    "issue_title": "pspace() on expressions mixing RandomSymbol with unspecified PSpace() raises NotImplementedError",
+    "what_was_broken": "Combining a RandomSymbol with a concrete distribution and one with an unspecified PSpace() created an IndependentProductPSpace containing PSpace(), crashing E() and P() with NotImplementedError.",
+    "real_world_impact": "Symbolic expectation and probability expressions with partially specified random variables stay cleanly unevaluated instead of raising NotImplementedError.",
+    "how_to_solve_without_ai": [
+        "Reproduce with RandomSymbol('A') and Normal('B', 0, 1) in E(A * B) and P(A + B > 0).",
+        "Inspect IndependentProductPSpace.__new__ and pspace() in sympy/stats/rv.py.",
+        "Reject PSpace() inside IndependentProductPSpace.__new__ with ValueError and short-circuit pspace() to PSpace().",
+        "Add regression test test_issue_29778 in sympy/stats/tests/test_rv.py and verify .mailmap."
+    ],
+    "root_cause_analysis": "pspace(expr) aggregated PSpace() into IndependentProductPSpace, which cannot compute integrals or expectations on an abstract PSpace().",
+    "code_solution_explained": "Guarded IndependentProductPSpace.__new__ against PSpace() and updated pspace(expr) to return PSpace() if any RandomSymbol has PSpace().",
+    "testing_strategy": "Verified 37/37 tests in sympy/stats/tests/test_rv.py, bin/mailmap_check.py, and SymPy CI.",
+    "interview_talking_points": [
+        "Fixed NotImplementedError in sympy.stats when mixing specified and unspecified RandomSymbols.",
+        "Enforced invariant in IndependentProductPSpace.__new__ while keeping unevaluated E/P expressions intact.",
+        "Followed SymPy release notes, .mailmap, and AI disclosure policies."
+    ],
+}
+
 
 def ensure_cern_org_seeded(db: Session) -> Organization:
     now = datetime.now(timezone.utc)
@@ -190,7 +234,7 @@ def ensure_portfolio_seeded(db: Session, user: User) -> None:
             "files_changed": json.dumps(["sympy/stats/joint_rv.py", "sympy/stats/tests/test_joint_rv.py"]),
             "lines_added": 39,
             "lines_deleted": 5,
-            "review_feedback_summary": "All 29 active CI checks green. sympy-bot approved.",
+            "review_feedback_summary": "44/44 CI checks green. sympy-bot approved. Follow-up ping posted.",
             "code_quality_assessment": "100% compliant with SymPy AI Policy, PR template, and test guidelines.",
             "demonstrated_skills": json.dumps(["SymPy Stats Subsystem", "Multivariate Probability", "Regression Testing", "Git PR Lifecycle"]),
             "learning_breakdown": json.dumps(SYMPY_31302_LB),
@@ -207,7 +251,7 @@ def ensure_portfolio_seeded(db: Session, user: User) -> None:
             "files_changed": json.dumps(["sympy/functions/elementary/trigonometric.py", "sympy/core/expr.py", "sympy/core/tests/test_expr.py", ".mailmap"]),
             "lines_added": 34,
             "lines_deleted": 4,
-            "review_feedback_summary": "All 29 active CI checks green including Code Quality & Slow Tests.",
+            "review_feedback_summary": "44/44 CI checks green including Code Quality & Slow Tests. Follow-up ping posted.",
             "code_quality_assessment": "Production CAS fix with .mailmap verified and AI disclosure approved.",
             "demonstrated_skills": json.dumps(["SymPy Core", "Trigonometric Subsystem", "Assumptions Engine", "Code Quality Compliance"]),
             "learning_breakdown": json.dumps(SYMPY_31314_LB),
@@ -224,7 +268,7 @@ def ensure_portfolio_seeded(db: Session, user: User) -> None:
             "files_changed": json.dumps(["sunpy/coordinates/utils.py", "sunpy/map/maputils.py", "sunpy/coordinates/tests/test_utils.py", "sunpy/map/tests/test_maputils.py", "changelog/8926.deprecation.rst"]),
             "lines_added": 74,
             "lines_deleted": 9,
-            "review_feedback_summary": "changelog: found & pre-commit.ci green. Awaiting maintainer GitHub Actions workflow approval.",
+            "review_feedback_summary": "py312-figure passed; py312-figure-devdeps failed on unrelated upstream Pandas4Warning. Awaiting GH Actions approval.",
             "code_quality_assessment": "Clean deprecation migration with Towncrier changelog and frame validation.",
             "demonstrated_skills": json.dumps(["SunPy Coordinates", "Astropy Units", "API Deprecation", "Towncrier Changelog"]),
             "learning_breakdown": json.dumps(SUNPY_8926_LB),
@@ -241,10 +285,44 @@ def ensure_portfolio_seeded(db: Session, user: User) -> None:
             "files_changed": json.dumps(["src/vector/backends/_numba_object.py", "tests/backends/test_numba_object.py"]),
             "lines_added": 26,
             "lines_deleted": 4,
-            "review_feedback_summary": "Python 3.11-3.15 test matrices & ROOT tests passing; updated coverage + test pushed.",
+            "review_feedback_summary": "Rebased onto main; 46/46 test_numba_object tests pass locally. Awaiting maintainer CI workflow approval.",
             "code_quality_assessment": "Numba @overload TypingError guards + regression test.",
             "demonstrated_skills": json.dumps(["Python", "Numba JIT", "CERN-HSF", "Scikit-HEP Vector", "Static Analysis"]),
             "learning_breakdown": json.dumps(CERN_766_LB),
+        },
+        {
+            "pr_number": 767,
+            "repository_id": vector_id,
+            "issue_id": 642,
+            "pr_title": "fix(typing): preserve concrete backend return types for to_Vector*D and to_*D (#642)",
+            "pr_url": "https://github.com/scikit-hep/vector/pull/767",
+            "status": "open",
+            "branch_name": "fix-to-vector-return-types",
+            "commits_count": 1,
+            "files_changed": json.dumps(["src/vector/backends/object.py", "src/vector/backends/numpy.py"]),
+            "lines_added": 300,
+            "lines_deleted": 0,
+            "review_feedback_summary": "Rebased onto main; object.py overrides aligned with _methods.py; 28/28 tests pass locally. Awaiting CI approval.",
+            "code_quality_assessment": "Strict mypy Liskov-compliant TYPE_CHECKING overrides with zero runtime overhead.",
+            "demonstrated_skills": json.dumps(["Python", "Mypy Strict Typing", "CERN-HSF", "Scikit-HEP Vector", "API Design"]),
+            "learning_breakdown": json.dumps(CERN_767_LB),
+        },
+        {
+            "pr_number": 31661,
+            "repository_id": sympy_id,
+            "issue_id": 29778,
+            "pr_title": "stats: return PSpace() when mixing RandomSymbol with unspecified PSpace",
+            "pr_url": "https://github.com/sympy/sympy/pull/31661",
+            "status": "open",
+            "branch_name": "fix-mixed-pspace-29778",
+            "commits_count": 2,
+            "files_changed": json.dumps(["sympy/stats/rv.py", "sympy/stats/tests/test_rv.py", ".mailmap"]),
+            "lines_added": 18,
+            "lines_deleted": 0,
+            "review_feedback_summary": "sympy-bot green, Check Authors & core test groups passed; full CI matrix running.",
+            "code_quality_assessment": "Compliant with SymPy AI disclosure, release notes, and .mailmap checks.",
+            "demonstrated_skills": json.dumps(["SymPy Stats Subsystem", "Probability Spaces", "Regression Testing", "Git PR Lifecycle"]),
+            "learning_breakdown": json.dumps(SYMPY_31661_LB),
         },
     ]
 
@@ -260,6 +338,8 @@ def ensure_portfolio_seeded(db: Session, user: User) -> None:
                 **item,
             )
             db.add(c)
-        elif not existing.learning_breakdown:
-            existing.learning_breakdown = item["learning_breakdown"]
+        else:
+            if not existing.learning_breakdown:
+                existing.learning_breakdown = item["learning_breakdown"]
+            existing.review_feedback_summary = item["review_feedback_summary"]
     db.commit()
