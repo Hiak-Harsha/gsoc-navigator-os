@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 from sqlalchemy.orm import Session
 from app.models.contribution import Contribution
+from app.models.organization import Repository
 from app.models.monitoring import Notification
 
 
@@ -213,9 +214,14 @@ class PRMonitorService:
                     existing.date_merged = now
                 updated += 1
             else:
+                repo_obj = (
+                    db.query(Repository)
+                    .filter(Repository.full_name == f"{owner}/{repo_name}")
+                    .first()
+                )
                 contrib = Contribution(
                     user_id=user.id,
-                    repository_id=1,
+                    repository_id=repo_obj.id if repo_obj else 1,
                     pr_number=pr_num,
                     pr_title=item.get("title") or f"{owner}/{repo_name} #{pr_num}",
                     pr_url=pr_url,

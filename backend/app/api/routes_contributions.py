@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+import os
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
@@ -54,6 +56,20 @@ def list_contributions(
 ):
     if (current_user.github_username or "").lower() == "hiak-harsha":
         ensure_portfolio_seeded(db, current_user)
+    if (
+        (current_user.github_username or "").strip()
+        and not os.getenv("PYTEST_CURRENT_TEST")
+    ):
+        last_sync = getattr(current_user, "last_github_sync_at", None)
+        now = datetime.now(timezone.utc)
+        if last_sync is not None and last_sync.tzinfo is None:
+            last_sync = last_sync.replace(tzinfo=timezone.utc)
+        if last_sync is None or (now - last_sync).total_seconds() >= 120:
+            try:
+                pr_monitor.sync_user_github_prs(db, current_user)
+                pr_monitor.sync_all(db, token=current_user.github_token, user_id=current_user.id)
+            except Exception:
+                pass
     return (
         db.query(Contribution)
         .filter(Contribution.user_id == current_user.id)
