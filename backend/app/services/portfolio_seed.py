@@ -366,7 +366,14 @@ def ensure_portfolio_seeded(db: Session, user: User) -> None:
     ]
 
     for item in portfolio_prs:
-        existing = db.query(Contribution).filter(Contribution.pr_number == item["pr_number"]).first()
+        existing = (
+            db.query(Contribution)
+            .filter(
+                Contribution.user_id == user.id,
+                Contribution.pr_number == item["pr_number"],
+            )
+            .first()
+        )
         if not existing:
             c = Contribution(
                 user_id=user.id,

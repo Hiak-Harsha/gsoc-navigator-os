@@ -8,6 +8,7 @@ from app.models.user import User
 from app.schemas.contribution import ContributionOut, PRReviewRequest
 from app.services.pr_intelligence import pr_intelligence
 from app.services.pr_monitor import pr_monitor
+from app.services.portfolio_seed import ensure_portfolio_seeded
 
 router = APIRouter(prefix="/contributions", tags=["Contributions & PR Intelligence"])
 
@@ -51,6 +52,8 @@ def list_contributions(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if (current_user.github_username or "").lower() == "hiak-harsha":
+        ensure_portfolio_seeded(db, current_user)
     return (
         db.query(Contribution)
         .filter(Contribution.user_id == current_user.id)
