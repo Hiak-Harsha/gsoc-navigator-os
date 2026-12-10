@@ -3,6 +3,7 @@ import os
 import re
 import urllib.request
 import urllib.error
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 from sqlalchemy.orm import Session
@@ -256,15 +257,26 @@ class PRMonitorService:
         synced_reports = []
         token = get_github_token(token)
 
+        parsed_items = []
         for contrib in contributions:
             m = re.match(r"https://github\.com/([^/]+)/([^/]+)/pull/(\d+)", contrib.pr_url or "")
             if not m:
                 continue
-            owner, repo, pr_num_str = m.group(1), m.group(2), m.group(3)
-            pr_num = int(pr_num_str)
-            prev_status = contrib.status
+            parsed_items.append((contrib, m.group(1), m.group(2), int(m.group(3))))
 
-            report = cls.get_pr_details(owner, repo, pr_num, token=token)
+        if parsed_items:
+            with ThreadPoolExecutor(max_workers=min(8, len(parsed_items))) as pool:
+                reports = list(
+                    pool.map(
+                        lambda item: cls.get_pr_details(item[1], item[2], item[3], token=token),
+                        parsed_items,
+                    )
+                )
+        else:
+            reports = []
+
+        for (contrib, owner, repo, pr_num), report in zip(parsed_items, reports):
+            prev_status = contrib.status
             synced_reports.append(report)
 
             # Never overwrite existing PR status/summary if GitHub rate-limited or unreachable
