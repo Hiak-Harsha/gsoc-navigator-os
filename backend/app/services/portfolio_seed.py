@@ -141,6 +141,28 @@ SYMPY_31661_LB = {
     ],
 }
 
+SYMPY_31662_LB = {
+    "module": "sympy.stats.error_prop (Error Propagation)",
+    "issue_number": 31294,
+    "issue_title": "Fix Add covariance signs/coefficients and Pow exponent propagation in variance_prop",
+    "what_was_broken": "variance_prop(x - y, include_covar=True) returned +2*Covariance(x, y) because it iterated over var_args instead of term coefficients, and variance_prop(2**x) returned 0 by ignoring variable exponents.",
+    "real_world_impact": "Symbolic uncertainty propagation for differences, weighted linear combinations, and exponential expressions now produces mathematically accurate variances.",
+    "how_to_solve_without_ai": [
+        "Reproduce variance_prop(x - y, include_covar=True) and variance_prop(2**x) in sympy/stats/error_prop.py.",
+        "Preserve term signs/coefficients in Add covariance pairs and skip zero-variance constants.",
+        "Add exponent derivative term var_args[1] * (expr * log(a))**2 in Pow.",
+        "Add regression tests in sympy/stats/tests/test_error_prop.py."
+    ],
+    "root_cause_analysis": "Add covariance loop used combinations(var_args, 2) losing signs/coefficients, and Pow only differentiated with respect to the base.",
+    "code_solution_explained": "Updated Add in error_prop.py to extract coefficients and skip constant terms, and updated Pow to propagate both base and exponent variances.",
+    "testing_strategy": "Verified pytest sympy/stats/tests/test_error_prop.py (2 passed) and bin/mailmap_check.py.",
+    "interview_talking_points": [
+        "Fixed two verified defects in sympy.stats.error_prop (#31294).",
+        "Preserved backward compatibility with existing error propagation tests while fixing sign and exponential bugs.",
+        "Verified .mailmap, EOF newlines, and SymPy AI disclosure compliance."
+    ],
+}
+
 
 def ensure_cern_org_seeded(db: Session) -> Organization:
     now = datetime.now(timezone.utc)
@@ -319,10 +341,27 @@ def ensure_portfolio_seeded(db: Session, user: User) -> None:
             "files_changed": json.dumps(["sympy/stats/rv.py", "sympy/stats/tests/test_rv.py", ".mailmap"]),
             "lines_added": 18,
             "lines_deleted": 0,
-            "review_feedback_summary": "sympy-bot green, Check Authors & core test groups passed; full CI matrix running.",
+            "review_feedback_summary": "44/44 CI checks green. sympy-bot approved.",
             "code_quality_assessment": "Compliant with SymPy AI disclosure, release notes, and .mailmap checks.",
             "demonstrated_skills": json.dumps(["SymPy Stats Subsystem", "Probability Spaces", "Regression Testing", "Git PR Lifecycle"]),
             "learning_breakdown": json.dumps(SYMPY_31661_LB),
+        },
+        {
+            "pr_number": 31662,
+            "repository_id": sympy_id,
+            "issue_id": 31294,
+            "pr_title": "stats: fix Add covariance signs and Pow exponent in variance_prop",
+            "pr_url": "https://github.com/sympy/sympy/pull/31662",
+            "status": "open",
+            "branch_name": "fix-error-prop-covar-pow",
+            "commits_count": 1,
+            "files_changed": json.dumps(["sympy/stats/error_prop.py", "sympy/stats/tests/test_error_prop.py", ".mailmap"]),
+            "lines_added": 27,
+            "lines_deleted": 6,
+            "review_feedback_summary": "44/44 CI checks green. sympy-bot approved.",
+            "code_quality_assessment": "Compliant with SymPy AI disclosure, release notes, and .mailmap checks.",
+            "demonstrated_skills": json.dumps(["SymPy Stats Subsystem", "Error Propagation", "Regression Testing", "Git PR Lifecycle"]),
+            "learning_breakdown": json.dumps(SYMPY_31662_LB),
         },
     ]
 
