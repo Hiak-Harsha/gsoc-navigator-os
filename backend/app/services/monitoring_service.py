@@ -1,7 +1,8 @@
 import hashlib
 import json
+import re
 import httpx
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, List, Optional
 from sqlalchemy.orm import Session
 from app.models.monitoring import MonitoredSource, SourceVersion, Notification
@@ -23,7 +24,10 @@ class MonitoringService:
                 resp = await client.get(source.url)
                 if resp.status_code == 200:
                     content = resp.text
-                    content_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
+                    # Normalize out scripts/styles/whitespace so dynamic nonces don't spam hash diffs
+                    cleaned = re.sub(r"<script[\s\S]*?</script>|<style[\s\S]*?</style>|<[^>]+>", " ", content)
+                    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+                    content_hash = hashlib.sha256(cleaned.encode("utf-8")).hexdigest()
                     source.health_status = "active"
                     source.error_details = None
 
@@ -60,8 +64,21 @@ class MonitoringService:
                         source.last_content_hash = content_hash
                         source.current_version_summary = summary
 
-                        # Create notification if user exists
+                        # Create notification if user exists (dedup within 24h or while unread)
                         if user:
+                            cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+                            recent_dup = (
+                                db.query(Notification)
+                                .filter(
+                                    Notification.user_id == user.id,
+                                    Notification.source_url == source.url,
+                                    Notification.created_at >= cutoff,
+                                )
+                                .first()
+                            )
+                            if recent_dup:
+                                db.commit()
+                                return None
                             notification = Notification(
                                 user_id=user.id,
                                 priority=importance,

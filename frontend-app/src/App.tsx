@@ -379,6 +379,7 @@ export function App() {
           {currentView === 'notifications' && (
             <NotificationsView
               showToast={showToast}
+              onNavigate={setCurrentView}
               onNotificationsRead={() => setUnreadNotifications(0)}
             />
           )}
