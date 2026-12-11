@@ -254,8 +254,6 @@ export function App() {
         return 'Notifications';
       case 'settings':
         return 'Settings';
-      case 'settings':
-        return 'Settings';
       case 'admin':
         return 'Admin Diagnostics';
       default:

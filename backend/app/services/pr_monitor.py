@@ -125,83 +125,77 @@ class PRMonitorService:
             return result
 
         cr_url = f"https://api.github.com/repos/{owner}/{repo}/commits/{head_sha}/check-runs?per_page=100"
-        req_cr = urllib.request.Request(cr_url, headers=headers)
-        try:
-            with urllib.request.urlopen(req_cr, timeout=12) as resp:
-                cr_data = json.loads(resp.read().decode("utf-8"))
-                runs = cr_data.get("check_runs", [])
-                result["ci_total"] = cr_data.get("total_count", len(runs))
-                for r in runs:
-                    conclusion = r.get("conclusion")
-                    status = r.get("status")
-                    if conclusion in ("success", "skipped", "neutral"):
-                        result["ci_passed"] += 1
-                    elif conclusion in ("failure", "timed_out", "action_required"):
-                        result["ci_failed"] += 1
-                        result["failed_checks"].append(r.get("name"))
-                    elif status in ("in_progress", "queued"):
-                        result["ci_in_progress"] += 1
-        except Exception as e:
-            result["alerts"].append(f"Check runs fetch warning: {str(e)}")
-
         comments_url = f"https://api.github.com/repos/{owner}/{repo}/issues/{pr_number}/comments?per_page=100"
-        req_c = urllib.request.Request(comments_url, headers=headers)
-        try:
-            with urllib.request.urlopen(req_c, timeout=12) as resp:
-                comments = json.loads(resp.read().decode("utf-8"))
-                for c in comments:
-                    user_login = (c.get("user") or {}).get("login", "")
-                    body = c.get("body", "")
-                    if user_login == "sympy-bot":
-                        if ":white_check_mark:" in body:
-                            result["sympy_bot_status"] = "passed"
-                        elif ":x:" in body or "issue with the AI disclosure" in body:
-                            result["sympy_bot_status"] = "warning"
-                            result["alerts"].append("sympy-bot requires AI Generation Disclosure adjustment.")
-                    elif user_login == "pre-commit-ci[bot]":
-                        if "pre-commit.ci - run passed" in body.lower():
-                            result["alerts"].append("pre-commit.ci: All hooks passed.")
-                    elif (
-                        user_login
-                        and not user_login.endswith("[bot]")
-                        and user_login not in ("codecov", pr_author)
-                    ):
-                        result["human_responses"].append({
-                            "id": c.get("id"),
-                            "type": "comment",
-                            "author": user_login,
-                            "body": body.strip()[:280],
-                            "created_at": c.get("created_at"),
-                            "html_url": c.get("html_url"),
-                        })
-        except Exception:
-            pass
-
         reviews_url = f"https://api.github.com/repos/{owner}/{repo}/pulls/{pr_number}/reviews?per_page=100"
-        req_r = urllib.request.Request(reviews_url, headers=headers)
-        try:
-            with urllib.request.urlopen(req_r, timeout=12) as resp:
-                reviews = json.loads(resp.read().decode("utf-8"))
-                for r in reviews:
-                    user_login = (r.get("user") or {}).get("login", "")
-                    state = r.get("state", "")
-                    rbody = (r.get("body") or "").strip()
-                    if (
-                        user_login
-                        and not user_login.endswith("[bot]")
-                        and user_login != pr_author
-                        and (rbody or state in ("APPROVED", "CHANGES_REQUESTED"))
-                    ):
-                        result["human_responses"].append({
-                            "id": r.get("id"),
-                            "type": f"review:{state}",
-                            "author": user_login,
-                            "body": (rbody or f"Submitted PR review ({state})")[:280],
-                            "created_at": r.get("submitted_at"),
-                            "html_url": r.get("html_url"),
-                        })
-        except Exception:
-            pass
+
+        with ThreadPoolExecutor(max_workers=3) as subpool:
+            f_cr = subpool.submit(PRMonitorService._gh_get, cr_url, token)
+            f_comments = subpool.submit(PRMonitorService._gh_get, comments_url, token)
+            f_reviews = subpool.submit(PRMonitorService._gh_get, reviews_url, token)
+            cr_data = f_cr.result()
+            comments = f_comments.result()
+            reviews = f_reviews.result()
+
+        if isinstance(cr_data, dict):
+            runs = cr_data.get("check_runs", [])
+            result["ci_total"] = cr_data.get("total_count", len(runs))
+            for r in runs:
+                conclusion = r.get("conclusion")
+                status = r.get("status")
+                if conclusion in ("success", "skipped", "neutral"):
+                    result["ci_passed"] += 1
+                elif conclusion in ("failure", "timed_out", "action_required"):
+                    result["ci_failed"] += 1
+                    result["failed_checks"].append(r.get("name"))
+                elif status in ("in_progress", "queued"):
+                    result["ci_in_progress"] += 1
+
+        if isinstance(comments, list):
+            for c in comments:
+                user_login = (c.get("user") or {}).get("login", "")
+                body = c.get("body", "")
+                if user_login == "sympy-bot":
+                    if ":white_check_mark:" in body:
+                        result["sympy_bot_status"] = "passed"
+                    elif ":x:" in body or "issue with the AI disclosure" in body:
+                        result["sympy_bot_status"] = "warning"
+                        result["alerts"].append("sympy-bot requires AI Generation Disclosure adjustment.")
+                elif user_login == "pre-commit-ci[bot]":
+                    if "pre-commit.ci - run passed" in body.lower():
+                        result["alerts"].append("pre-commit.ci: All hooks passed.")
+                elif (
+                    user_login
+                    and not user_login.endswith("[bot]")
+                    and user_login not in ("codecov", pr_author)
+                ):
+                    result["human_responses"].append({
+                        "id": c.get("id"),
+                        "type": "comment",
+                        "author": user_login,
+                        "body": body.strip()[:280],
+                        "created_at": c.get("created_at"),
+                        "html_url": c.get("html_url"),
+                    })
+
+        if isinstance(reviews, list):
+            for r in reviews:
+                user_login = (r.get("user") or {}).get("login", "")
+                state = r.get("state", "")
+                rbody = (r.get("body") or "").strip()
+                if (
+                    user_login
+                    and not user_login.endswith("[bot]")
+                    and user_login != pr_author
+                    and (rbody or state in ("APPROVED", "CHANGES_REQUESTED"))
+                ):
+                    result["human_responses"].append({
+                        "id": r.get("id"),
+                        "type": f"review:{state}",
+                        "author": user_login,
+                        "body": (rbody or f"Submitted PR review ({state})")[:280],
+                        "created_at": r.get("submitted_at"),
+                        "html_url": r.get("html_url"),
+                    })
 
         if result["human_responses"]:
             latest = result["human_responses"][-1]

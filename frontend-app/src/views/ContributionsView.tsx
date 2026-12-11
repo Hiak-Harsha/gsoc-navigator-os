@@ -85,7 +85,6 @@ export const ContributionsView: React.FC<ContributionsViewProps> = ({ showToast 
 
   useEffect(() => {
     loadContributions();
-    syncLiveStatus();
     const interval = setInterval(syncLiveStatus, 60000);
     return () => clearInterval(interval);
   }, []);

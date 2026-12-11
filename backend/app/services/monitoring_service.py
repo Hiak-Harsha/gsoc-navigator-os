@@ -20,7 +20,7 @@ class MonitoringService:
         source.last_checked_at = datetime.now(timezone.utc)
         try:
             # Fetch content with timeout
-            async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
+            async with httpx.AsyncClient(timeout=6.0, follow_redirects=True) as client:
                 resp = await client.get(source.url)
                 if resp.status_code == 200:
                     content = resp.text
