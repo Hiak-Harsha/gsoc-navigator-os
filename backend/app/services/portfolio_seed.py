@@ -163,6 +163,28 @@ SYMPY_31662_LB = {
     ],
 }
 
+SYMPY_31704_LB = {
+    "module": "sympy.geometry.polygon (RegularPolygon Orientation & Enclosure)",
+    "issue_number": 31659,
+    "issue_title": "Respect radius sign in RegularPolygon.vertices and fix encloses_point",
+    "what_was_broken": "RegularPolygon((0, 0), -1, 4).vertices traversed vertices counter-clockwise instead of clockwise, and encloses_point failed on negative radii.",
+    "real_world_impact": "Reflected and negatively-oriented regular polygons now have consistent vertex order, signed area, and point-enclosure checks.",
+    "how_to_solve_without_ai": [
+        "Reproduce RegularPolygon((0, 0), -1, 4).vertices vs Polygon(*q.vertices).area.",
+        "Keep v = 2*pi/n positive, use abs(r) for local cosine and r for local sine before rotation, and preserve compact trig for known-sign radii.",
+        "Use abs(self.radius) and abs(self.inradius) in RegularPolygon.encloses_point.",
+        "Run regular and @slow test_polygon tests and verify .mailmap."
+    ],
+    "root_cause_analysis": "RegularPolygon.vertices ignored radius sign via abs(self._radius) and encloses_point compared distances against signed radius/inradius.",
+    "code_solution_explained": "Updated RegularPolygon.vertices and encloses_point in sympy/geometry/polygon.py per @smichr's review and added regression tests in test_polygon.py.",
+    "testing_strategy": "Verified test_polygon.py (27 passed), @slow test_polygon (1 passed), and 44/44 SymPy CI checks.",
+    "interview_talking_points": [
+        "Merged upstream into sympy/sympy (#31704) by core maintainer @smichr.",
+        "Iterated directly on maintainer review feedback for symbolic simplicity and @slow test coverage.",
+        "Fixed both vertex traversal orientation and negative-radius encloses_point."
+    ],
+}
+
 
 def ensure_cern_org_seeded(db: Session) -> Organization:
     now = datetime.now(timezone.utc)
@@ -335,13 +357,13 @@ def ensure_portfolio_seeded(db: Session, user: User) -> None:
             "issue_id": 29778,
             "pr_title": "stats: return PSpace() when mixing RandomSymbol with unspecified PSpace",
             "pr_url": "https://github.com/sympy/sympy/pull/31661",
-            "status": "open",
+            "status": "closed",
             "branch_name": "fix-mixed-pspace-29778",
             "commits_count": 2,
             "files_changed": json.dumps(["sympy/stats/rv.py", "sympy/stats/tests/test_rv.py", ".mailmap"]),
             "lines_added": 18,
             "lines_deleted": 0,
-            "review_feedback_summary": "44/44 CI checks green. sympy-bot approved.",
+            "review_feedback_summary": "Closed per SymPy new-contributors AI policy (44/44 CI checks were green).",
             "code_quality_assessment": "Compliant with SymPy AI disclosure, release notes, and .mailmap checks.",
             "demonstrated_skills": json.dumps(["SymPy Stats Subsystem", "Probability Spaces", "Regression Testing", "Git PR Lifecycle"]),
             "learning_breakdown": json.dumps(SYMPY_31661_LB),
@@ -352,16 +374,33 @@ def ensure_portfolio_seeded(db: Session, user: User) -> None:
             "issue_id": 31294,
             "pr_title": "stats: fix Add covariance signs and Pow exponent in variance_prop",
             "pr_url": "https://github.com/sympy/sympy/pull/31662",
-            "status": "open",
+            "status": "closed",
             "branch_name": "fix-error-prop-covar-pow",
             "commits_count": 1,
             "files_changed": json.dumps(["sympy/stats/error_prop.py", "sympy/stats/tests/test_error_prop.py", ".mailmap"]),
             "lines_added": 27,
             "lines_deleted": 6,
-            "review_feedback_summary": "44/44 CI checks green. sympy-bot approved.",
+            "review_feedback_summary": "Closed per SymPy new-contributors AI policy (44/44 CI checks were green).",
             "code_quality_assessment": "Compliant with SymPy AI disclosure, release notes, and .mailmap checks.",
             "demonstrated_skills": json.dumps(["SymPy Stats Subsystem", "Error Propagation", "Regression Testing", "Git PR Lifecycle"]),
             "learning_breakdown": json.dumps(SYMPY_31662_LB),
+        },
+        {
+            "pr_number": 31704,
+            "repository_id": sympy_id,
+            "issue_id": 31659,
+            "pr_title": "geometry: respect radius sign in RegularPolygon.vertices",
+            "pr_url": "https://github.com/sympy/sympy/pull/31704",
+            "status": "merged",
+            "branch_name": "fix-regular-polygon-vertices-sign",
+            "commits_count": 4,
+            "files_changed": json.dumps(["sympy/geometry/polygon.py", "sympy/geometry/tests/test_polygon.py", ".mailmap"]),
+            "lines_added": 24,
+            "lines_deleted": 4,
+            "review_feedback_summary": "MERGED upstream by @smichr (2026-12-12)! 44/44 CI checks green.",
+            "code_quality_assessment": "Merged SymPy geometry fix with symbolic simplicity and @slow regression tests.",
+            "demonstrated_skills": json.dumps(["SymPy Geometry", "Symbolic Simplification", "Code Review Iteration", "Git PR Lifecycle"]),
+            "learning_breakdown": json.dumps(SYMPY_31704_LB),
         },
     ]
 
@@ -387,5 +426,6 @@ def ensure_portfolio_seeded(db: Session, user: User) -> None:
         else:
             if not existing.learning_breakdown:
                 existing.learning_breakdown = item["learning_breakdown"]
+            existing.status = item["status"]
             existing.review_feedback_summary = item["review_feedback_summary"]
     db.commit()
