@@ -124,3 +124,9 @@ python -m pytest tests -v
 - `test_monitoring_and_deadlines.py`: Background source monitoring, diff detection, health tracking, and task prioritization engine.
 
 **Result: 12 passed in 5.59s (100% test pass rate).**
+
+---
+
+## 5. License
+
+MIT License — see [LICENSE](LICENSE) for details.
