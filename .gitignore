@@ -43,3 +43,4 @@ frontend-app/.tmp/
 # OS specific
 .DS_Store
 Thumbs.db
+.neon

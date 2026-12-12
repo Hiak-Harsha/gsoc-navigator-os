@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     MONITORING_INTERVAL_SECONDS: int = 300 # 5 minutes default
     LOG_LEVEL: str = "INFO"
 
+    # OpenSource Pulse Integration (API-first, no shared DB)
+    PULSE_BASE_URL: str = os.getenv("PULSE_BASE_URL", "http://127.0.0.1:8000/api/v1")
+    PULSE_API_KEY: Optional[str] = os.getenv("PULSE_API_KEY", None)
+    PULSE_WEBHOOK_SECRET: str = os.getenv("PULSE_WEBHOOK_SECRET", "dev-webhook-secret-change-in-production")
+
     model_config = SettingsConfigDict(env_file=".env", extra="allow")
 
 settings = Settings()
