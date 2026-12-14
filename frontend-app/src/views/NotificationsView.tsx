@@ -20,7 +20,7 @@ export interface NotificationsViewProps {
   onNotificationsRead?: () => void;
 }
 
-type FilterTab = 'all' | 'maintainer' | 'ci' | 'sources';
+type FilterTab = 'all' | 'maintainer' | 'ci' | 'sources' | 'pulse';
 
 export const NotificationsView: React.FC<NotificationsViewProps> = ({
   showToast,
@@ -28,8 +28,11 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
   onNotificationsRead,
 }) => {
   const [notifications, setNotifications] = useState<any[]>([]);
+  const [pulseSignals, setPulseSignals] = useState<any[]>([]);
+  const [pulseOpportunities, setPulseOpportunities] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [syncingPulse, setSyncingPulse] = useState(false);
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
 
   useEffect(() => {
@@ -39,12 +42,32 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
   const loadNotifications = async () => {
     try {
       setLoading(true);
-      const data = await api.getNotifications();
+      const [data, pulseSig, pulseOpp] = await Promise.all([
+        api.getNotifications(),
+        api.getPulseSignals('medium', 15).catch(() => ({ items: [] })),
+        api.getPulseOpportunities(10).catch(() => []),
+      ]);
       setNotifications(data);
+      setPulseSignals(pulseSig?.items || []);
+      setPulseOpportunities(Array.isArray(pulseOpp) ? pulseOpp : []);
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSyncPulse = async () => {
+    try {
+      setSyncingPulse(true);
+      const res = await api.syncPulse();
+      await loadNotifications();
+      showToast?.(`Synced OpenSource Pulse (${res.notifications_created ?? 0} new alerts)`);
+    } catch (err) {
+      console.error(err);
+      showToast?.('Could not reach OpenSource Pulse', true);
+    } finally {
+      setSyncingPulse(false);
     }
   };
 
@@ -150,6 +173,10 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={handleSyncPulse} disabled={syncingPulse}>
+            <RefreshCw className={cn('h-3.5 w-3.5', syncingPulse && 'animate-spin')} />
+            <span>{syncingPulse ? 'Syncing Pulse...' : 'Sync Community Pulse'}</span>
+          </Button>
           <Button variant="secondary" size="sm" onClick={handleSyncNow} disabled={syncing}>
             <RefreshCw className={cn('h-3.5 w-3.5', syncing && 'animate-spin')} />
             <span>{syncing ? 'Syncing...' : 'Sync Live PRs'}</span>
@@ -180,6 +207,10 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
               id: 'sources',
               label: `GSoC Sources (${notifications.filter((n) => !['maintainer_response', 'ci_failure', 'ci_green', 'pr_merged', 'policy_warning'].includes(n.category)).length})`,
             },
+            {
+              id: 'pulse',
+              label: `OpenSource Pulse (${pulseSignals.length + pulseOpportunities.length})`,
+            },
           ] as { id: FilterTab; label: string }[]
         ).map((tab) => (
           <button
@@ -199,7 +230,69 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
       </div>
 
       <div className="space-y-3">
-        {filtered.length === 0 ? (
+        {activeTab === 'pulse' ? (
+          <div className="space-y-4">
+            <div className="rounded-2xl border bg-[var(--surface)] p-4">
+              <h2 className="text-sm font-semibold text-[var(--ink)] mb-2">
+                Skill-Matched Pulse Opportunities ({pulseOpportunities.length})
+              </h2>
+              {pulseOpportunities.length === 0 ? (
+                <p className="text-[12.5px] text-[var(--ink-muted)]">
+                  No live Pulse opportunities loaded. Ensure OpenSource Pulse is running on port 8000 and click Sync Community Pulse.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {pulseOpportunities.map((opp: any) => (
+                    <a
+                      key={opp.id}
+                      href={opp.source_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center justify-between rounded-xl border border-[var(--border)] p-3 hover:bg-[var(--surface-hover)]"
+                    >
+                      <div>
+                        <div className="text-[13px] font-semibold text-[var(--ink)]">{opp.title}</div>
+                        <div className="text-[12px] text-[var(--ink-muted)]">
+                          {opp.organization_name || opp.organization_id} · {opp.difficulty_estimate} · {opp.recommended_action}
+                        </div>
+                      </div>
+                      <ExternalLink className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0" />
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-2xl border bg-[var(--surface)] p-4">
+              <h2 className="text-sm font-semibold text-[var(--ink)] mb-2">
+                Live Community Signals ({pulseSignals.length})
+              </h2>
+              {pulseSignals.length === 0 ? (
+                <p className="text-[12.5px] text-[var(--ink-muted)]">No live Pulse signals fetched yet.</p>
+              ) : (
+                <div className="space-y-2">
+                  {pulseSignals.map((sig: any) => (
+                    <a
+                      key={sig.id}
+                      href={sig.source_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center justify-between rounded-xl border border-[var(--border)] p-3 hover:bg-[var(--surface-hover)]"
+                    >
+                      <div>
+                        <div className="text-[13px] font-semibold text-[var(--ink)]">{sig.title}</div>
+                        <div className="text-[12px] text-[var(--ink-muted)]">
+                          [{sig.urgency?.toUpperCase()}] {sig.primary_category} · {sig.next_action}
+                        </div>
+                      </div>
+                      <ExternalLink className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0" />
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : filtered.length === 0 ? (
           <div className="rounded-2xl border bg-[var(--surface)] py-16 text-center text-[13px] text-[var(--ink-muted)] shadow-apple">
             No notifications in this category yet. Click <strong>Sync Live PRs</strong> to check GitHub for updates.
           </div>

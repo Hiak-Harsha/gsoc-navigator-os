@@ -160,4 +160,11 @@ export const api = {
     apiFetch<any>(`/monitoring/notifications/${id}/read`, { method: 'PUT' }),
   markAllNotificationsRead: () =>
     apiFetch<any>('/monitoring/notifications/read-all', { method: 'PUT' }),
+
+  // OpenSource Pulse Integration
+  getPulseSignals: (minUrgency: string = 'medium', limit: number = 20) =>
+    apiFetch<any>(`/monitoring/pulse/signals?min_urgency=${encodeURIComponent(minUrgency)}&limit=${limit}`),
+  getPulseOpportunities: (limit: number = 20) =>
+    apiFetch<any[]>(`/monitoring/pulse/opportunities?limit=${limit}`),
+  syncPulse: () => apiFetch<any>('/monitoring/pulse/sync', { method: 'POST' }),
 };
