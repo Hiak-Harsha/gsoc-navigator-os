@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
 
 from app.config import settings
-from app.database import init_db, SessionLocal
+from app.database import engine, init_db, SessionLocal
 from app.models.monitoring import MonitoredSource
 from app.models.user import User
 from app.services.monitoring_service import monitoring_service
@@ -134,8 +134,16 @@ app.include_router(monitoring_router, prefix="/api")
 @app.get("/health")
 @app.get("/api/health")
 def get_health_status():
+    db_status = "connected"
+    try:
+        with engine.connect() as conn:
+            conn.exec_driver_sql("SELECT 1")
+    except Exception:
+        db_status = "error"
+
     return {
-        "status": "healthy",
+        "status": "healthy" if db_status == "connected" else "degraded",
+        "database": db_status,
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "app": settings.APP_NAME,
         "version": settings.VERSION,

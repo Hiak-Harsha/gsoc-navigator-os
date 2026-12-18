@@ -183,6 +183,19 @@ def init_db():
         # Safe idempotent column evolution for PostgreSQL deployments
         try:
             with engine.connect() as conn:
+                pg_org_cols = {
+                    "annual_slots": "TEXT DEFAULT '10-15'",
+                    "competition_level": "TEXT DEFAULT 'Medium'",
+                    "target_contributions_required": "INTEGER DEFAULT 3",
+                    "contribution_breakdown": "TEXT DEFAULT '1 starter bug fix + 1 subsystem PR + 1 proposal draft'",
+                    "portfolio_role": "TEXT DEFAULT 'Primary Target'",
+                    "acceptance_probability_rating": "TEXT DEFAULT 'Very High'",
+                }
+                for col, col_type in pg_org_cols.items():
+                    conn.exec_driver_sql(f"ALTER TABLE organizations ADD COLUMN IF NOT EXISTS {col} {col_type}")
+
+                conn.exec_driver_sql("ALTER TABLE contributions ADD COLUMN IF NOT EXISTS learning_breakdown TEXT")
+
                 pg_user_cols = {
                     "password_hash": "VARCHAR(255)",
                     "is_admin": "BOOLEAN NOT NULL DEFAULT FALSE",
