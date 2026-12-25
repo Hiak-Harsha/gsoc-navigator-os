@@ -13,7 +13,7 @@ if db_url.startswith("postgres://"):
 
 # Connection arguments: SQLite concurrency vs PostgreSQL pooling
 is_sqlite = db_url.startswith("sqlite")
-connect_args = {"check_same_thread": False, "timeout": 30} if is_sqlite else {}
+connect_args = {"check_same_thread": False, "timeout": 30} if is_sqlite else {"connect_timeout": 5}
 engine_kwargs = {"connect_args": connect_args, "echo": False}
 if not is_sqlite:
     engine_kwargs.update({"pool_pre_ping": True, "pool_size": 10, "max_overflow": 20})

@@ -9,6 +9,6 @@ services:
       - key: ENVIRONMENT
         value: production
       - key: MONITORING_INTERVAL_SECONDS
-        value: 300
+        value: 21600
       - key: KEEP_ALIVE_URL
         value: https://gsoc-navigator-os.onrender.com
